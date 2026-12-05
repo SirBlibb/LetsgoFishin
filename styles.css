@@ -788,6 +788,64 @@ td.num { white-space: nowrap; }
 .goal-warning { margin: 10px 0 0; color: var(--warn); font-size: 12px; }
 .goal-warning:empty { display: none; }
 
+/* snowflake optimizer */
+.snow-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 14px;
+  margin-top: 4px;
+}
+.snow-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+.snow-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.snow-check input[type=checkbox] { width: auto; margin: 0; }
+.snow-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+}
+.snow-budget .field { flex: 0 1 220px; }
+.snow-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.snow-stat {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel2);
+}
+.snow-stat-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.snow-stat-value {
+  color: var(--accent-text);
+  font-size: 18px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.snow-stat-sub { color: var(--muted); font-size: 11px; }
+
 .goal-eta-card {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);

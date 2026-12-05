@@ -3,6 +3,7 @@
 A static website with a shared **account importer** plus tools for *Idle Obelisk Miner*:
 
 - **Let's Go Fishing** ranks every fishing gem upgrade by how much fish/time it adds **per gem you spend**.
+- **Snowflake Optimizer** ranks the six passive snowflake upgrades by extra flakes/hour per snowflake spent, with payback times, a budget spend plan, and cost-to-max totals.
 - **Legendary Fish** estimates the average time to catch a dock's legendary fish from dock power, catch chance, tick speed, double / triple tick chance, and the Angler drone.
 - **Bomb Comparison** works out whether the **Bomb of Plenty** or **Transmuter Bomb** produces more bars at a chosen bar level, or across a dungeon floor's Void Drone portal mix.
 - **Goal ETA** estimates how long an ore or bar target will take from a measured ore/hour rate, with progress, milestones, and the rate a deadline needs.
@@ -31,7 +32,8 @@ No build step, no server: open `index.html` in a browser.
 2. Paste your ExportStats JSON on the home page and press **Apply JSON**. You can also drag a `.json`
    file onto the page. Every successful import is recorded as a dated snapshot in the **Tracker**.
 3. Open a tool from the cards (or the header): **Let's Go Fishing** (`#/fishing`),
-   **Legendary Fish** (`#/legendary`), **Bomb comparison** (`#/bombs`), **Goal ETA** (`#/goal`,
+   **Snowflake Optimizer** (`#/snowflakes`), **Legendary Fish** (`#/legendary`),
+   **Bomb comparison** (`#/bombs`), **Goal ETA** (`#/goal`,
    home card only), **Contract planner** (`#/contracts`), **Max damage** (`#/damage`),
    **Best floor** (`#/floors`, `#/floors/veins`), or **Tracker** (`#/tracker`). A refresh or
    bookmark reopens the tool directly.
@@ -57,19 +59,21 @@ The home page (`#/home`) is the account hub:
   The Tracker card instead shows how many snapshots are recorded.
 - **Reset** clears the saved account, the fishing tool's settings, the bomb tool's current values
   and floor/portal inputs, the goal tool's targets and measured rate, the legendary fish tool's
-  dock and power/tick values, the contract planner's budget, weights, and manual levels, the Max
-  Damage tool's scenario and hand edits, and the Best Floor tool's saved mode and what-if stats.
+  dock and power/tick values, the contract planner's budget, weights, and manual levels, the
+  snowflake optimizer's levels and budget, the Max Damage tool's scenario and hand edits, and the
+  Best Floor tool's saved mode and what-if stats.
   It does **not** clear the Tracker's snapshot history; use **Clear history** on the Tracker page
   for that.
 - Tools read the account through `window.AccountStore` (`account.js`), so future tools can be added
   without changing the import flow.
 
 Tool settings are saved automatically: the fishing tool under `lgf-optimizer-state-v1`, the
-legendary fish tool under `obelisk-legendary-v1`, the goal tool under `obelisk-goal-v1`, the
-contract planner under `obelisk-contracts-v1`, the bomb tool under `obelisk-bombs-v1`, the Max
-Damage tool under `obelisk-damage-v1`, the Best Floor tool under `obelisk-floors-v1`, and the
-Tracker's pinned/selected stats under `obelisk-tracker-prefs-v1`. The snapshot history itself
-lives in IndexedDB, not local storage.
+snowflake optimizer under `obelisk-snowflakes-v1`, the legendary fish tool under
+`obelisk-legendary-v1`, the goal tool under `obelisk-goal-v1`, the contract planner under
+`obelisk-contracts-v1`, the bomb tool under `obelisk-bombs-v1`, the Max Damage tool under
+`obelisk-damage-v1`, the Best Floor tool under `obelisk-floors-v1`, and the Tracker's
+pinned/selected stats under `obelisk-tracker-prefs-v1`. The snapshot history itself lives in
+IndexedDB, not local storage.
 
 The bomb tool keeps its mode, level, floor, ore and portal inputs, and keeps stats only when you
 edited them by hand; untouched stats are re-read from the account each time.
@@ -216,6 +220,59 @@ fishing power and tick stats into dock fills per hour and a legendary chance per
 The dock ratings, legendary names, and base tick requirements come from the wiki's
 [*Fishing*](https://shminer.miraheze.org/wiki/Fishing) and
 [*Drones*](https://shminer.miraheze.org/wiki/Drones) pages.
+
+## Snowflake Optimizer (`#/snowflakes`)
+
+Ranks the six passive upgrades on the event's **Snowflakes** tab by the extra flakes/hour they
+add per snowflake spent. Event progress is **not** in ExportStats, so enter the levels from the
+in-game Passive Upgrades screen; the tool saves them in this browser.
+
+- **Base / Corrupted run** switches the level caps. Corruption keeps Snowflake Auto Catch and
+  resets the other five passive upgrades and Blizzard.
+- **Current generation** shows the snowfall interval, catch chance, effective Golden and Rainbow
+  shares, the average snowflakes per caught flake, and flakes/hour.
+- **Next-level ranking** sorts the six upgrades by `extra flakes/hour ÷ next-level cost`. Press
+  **+1** to plan a level; the ranking, payback times, and budget plan update immediately.
+  **Undo last change** reverses the last planned level or applied plan.
+- **Snowflake budget** turns the snowflakes you have on hand into a greedy spend order. It buys the
+  affordable upgrade with the best extra flakes/hour per snowflake, then re-ranks. It does not save
+  up for an upgrade you cannot afford yet.
+- **Cost to max** shows the next price, the cost from your current level to the cap, and the full
+  cost of every level to the cap.
+- **Blizzard** is a one-off 2,500-snowflake purchase worth about 4.5% more generation; the tool
+  shows its marginal gain and payback time at your current rate. Snowball and the combat Upgrades
+  are not part of this generation model.
+
+### Formulas
+
+- **Snowfall:** base interval 12&ndash;20 s (mean 16 s). Snowfall level N divides both bounds by
+  `1 + 0.05N`; at level 20 that is 6&ndash;10 s, or 450 flakes/hour before catch.
+- **Catch:** `catch chance = 4% × Auto Catch level` (25 levels = 100%).
+- **Golden and Rainbow:** `G = 2% × golden chance level`; `R = 1% × rainbow chance level`.
+  Golden chance is rolled from the general pool, Rainbow only from Golden flakes. Effective shares:
+  `common = 1 - G`, `golden = G(1 - R)`, `rainbow = G × R`.
+- **Multipliers:** `M = 5 + golden multi level`, `N = 5 + rainbow multi level`. Golden pays `M`;
+  Rainbow pays `M × N`.
+- **Value per flake:** `(1 - G) × 1 + G(1 - R) × M + G × R × M × N`.
+- **Flakes/hour:** `spawn rate × catch chance × value per flake`, then `× 1.045` if Blizzard is
+  owned.
+- **Costs:** `round(base × ratio ^ owned level)`. Base/ratio/cap per upgrade: Auto Catch 10 / 1.4 /
+  25; Snowfall 10 / 1.25 / 20; Golden chance 100 / 1.4 / 15 (25 corrupted); Golden multi 250 / 1.4 /
+  10 (20); Rainbow chance 500 / 1.4 / 10 (20); Rainbow multi 1,000 / 1.4 / 15 (20).
+
+### Assumptions and caveats
+
+- The model is an expected-value average. Short sessions can differ a lot because Golden and
+  Rainbow rolls are random.
+- The budget plan is a greedy heuristic (best gain per snowflake among affordable upgrades), not a
+  proof of the globally optimal purchase order. It does not include the one-off Blizzard purchase;
+  compare Blizzard's payback in the summary before applying a plan.
+- Costs are the wiki's rounded exponential tables; late-level totals match the wiki's published
+  totals. Event balance, event end date, and active-play catch timing are not modelled.
+- Blizzard is treated as a flat 4.5% generation multiplier, following the wiki's average. It resets
+  with the run; Auto Catch does not.
+- Sources: [*Events*](https://shminer.miraheze.org/wiki/Events) and
+  [*Events Guide*](https://shminer.miraheze.org/wiki/Guides/Events_Guide).
 
 ## Bomb of Plenty vs Transmuter (`#/bombs`)
 
@@ -713,13 +770,15 @@ can add it back.
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Home page + fishing, legendary, bomb, goal, contract, Max Damage, Best Floor, and Tracker tool shells |
+| `index.html` | Home page + fishing, snowflake, legendary, bomb, goal, contract, Max Damage, Best Floor, and Tracker tool shells |
 | `styles.css` | Styling |
 | `model.js` | The ported fishing model (`window.FishModel`) |
 | `legendarydata.js` | Legendary fish power, catch chance, legendary steps, tick rate, and distribution maths (`window.LegendaryData`) |
 | `legendary.js` | Legendary Fish calculator UI (`window.LegendaryTool`) |
 | `data.js` | Field labels/limits (`window.UI_SPEC`) |
 | `fishcosts.js` | Fish-upgrade cost tables + fish power ratings (`window.FISH_DATA`) |
+| `snowflakedata.js` | Snowflake costs, generation model, ranking, budget plans, and caps (`window.SnowflakeData`) |
+| `snowflakes.js` | Snowflake Optimizer UI (`window.SnowflakeTool`) |
 | `exportstats.js` | ExportStats -> inputs mapper (`window.ExportStats`) |
 | `account.js` | Shared saved-account storage (`window.AccountStore`) |
 | `bombdata.js` | Bar costs, floor/zone data, portal mix, and bomb formulas (`window.BombData`) |
@@ -747,6 +806,7 @@ can add it back.
 | `test/validate_bombs.js` | Bomb formulas, floor/portal mixes, breakpoints, and page wiring |
 | `test/validate_goal.js` | Goal ETA formulas, bar conversion, and page wiring |
 | `test/validate_contracts.js` | Contract costs, goals, ranking, plans, respec, and page wiring |
+| `test/validate_snowflakes.js` | Snowflake costs, generation/EV maths, ranking, plans, corruption caps, and page wiring |
 | `test/validate_damage.js` | Max damage item factors, crit tiers, contract maxing, sample export, and page wiring |
 | `test/validate_floors.js` | Best Floor maths vs the sheet's cached values (default and loaded), manual mode, import, and page wiring |
 | `test/validate_tracker.js` | Tracker timestamps, snapshot merging, chart series, and storage |
@@ -762,6 +822,7 @@ node test/validate_legendary.js
 node test/validate_bombs.js
 node test/validate_goal.js
 node test/validate_contracts.js
+node test/validate_snowflakes.js
 node test/validate_damage.js
 node test/validate_floors.js
 node test/validate_tracker.js
@@ -771,10 +832,11 @@ node test/ui_smoke.js
 `validate.js` checks the ported model against the spreadsheet's cached values in the default
 (empty) state; the others exercise the import mapping, the fish cost/ranking data, the legendary
 fish power/tick/distribution maths, the bomb comparison, the goal ETA maths, the contract planner's
-costs/plans/respec, the Max Damage item and contract maths, the Best Floor maths, the Tracker's
-timestamps/series/storage, and the UI wiring.
+costs/plans/respec, the snowflake costs/generation/ranking/plan maths, the Max Damage item and
+contract maths, the Best Floor maths, the Tracker's timestamps/series/storage, and the UI wiring.
 
 ## Disclaimer
 
 Community project, not affiliated with the game or the sheet's authors. Always sanity-check a
-result against the original spreadsheet or calculator before spending gems.
+result against the original spreadsheet or calculator before spending gems, snowflakes, or
+Contract Points.

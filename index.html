@@ -18,6 +18,7 @@
     <nav class="site-nav" aria-label="Tools">
       <a href="#/home" data-nav="home">Home</a>
       <a href="#/fishing" data-nav="fishing">Fishing optimizer</a>
+      <a href="#/snowflakes" data-nav="snowflakes">Snowflake optimizer</a>
       <a href="#/legendary" data-nav="legendary">Legendary fish</a>
       <a href="#/bombs" data-nav="bombs">Bomb comparison</a>
       <a href="#/contracts" data-nav="contracts">Contract planner</a>
@@ -69,6 +70,21 @@
           <div class="tool-card-footer">
             <span id="fishing-account-note" class="hint"></span>
             <a class="button-link" href="#/fishing">Open tool</a>
+          </div>
+        </article>
+
+        <article class="tool-card">
+          <div class="tool-card-head">
+            <div>
+              <h3>Snowflake Optimizer</h3>
+              <p class="tool-kicker">Event passive upgrade planner</p>
+            </div>
+            <span id="snowflakes-badge" class="badge">Manual entry</span>
+          </div>
+          <p>Ranks the six passive snowflake upgrades by extra flakes per hour per snowflake spent, with payback times, a budget plan, and cost-to-max totals.</p>
+          <div class="tool-card-footer">
+            <span id="snowflakes-account-note" class="hint"></span>
+            <a class="button-link" href="#/snowflakes">Open tool</a>
           </div>
         </article>
 
@@ -246,6 +262,93 @@
     <section class="panel results-panel">
       <h2>6. Fish upgrade ranking (bought with fish)</h2>
       <div id="fish-results"></div>
+    </section>
+  </div>
+
+  <!-- ========================= SNOWFLAKES ========================= -->
+  <div id="view-snowflakes" class="view" hidden>
+    <section class="panel tool-header-panel">
+      <a class="back-link" href="#/home">&larr; All tools</a>
+      <div class="tool-title-row">
+        <div>
+          <h2>Snowflake Optimizer <span class="title-sub">Event passive upgrades</span></h2>
+          <p class="lead">Enter your Snowflakes passive levels. The tool ranks each next level by extra flakes per hour per snowflake spent, with payback time and a budget plan.</p>
+        </div>
+      </div>
+      <div class="tool-account-bar">
+        <span id="snowflakes-account-status" class="hint"></span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>1. Your snowflake levels</h2>
+      <div class="goal-mode" role="group" aria-label="Event run">
+        <label class="goal-mode-option">
+          <input type="radio" id="snowflakes-mode-base" name="snowflakes-mode" value="base" checked>
+          <span>Base run</span>
+        </label>
+        <label class="goal-mode-option">
+          <input type="radio" id="snowflakes-mode-corrupted" name="snowflakes-mode" value="corrupted">
+          <span>Corrupted run</span>
+        </label>
+      </div>
+      <p class="hint" id="snowflakes-mode-note"></p>
+      <div id="snowflakes-levels"></div>
+      <div class="snow-options">
+        <label class="snow-check">
+          <input type="checkbox" id="snowflakes-blizzard">
+          <span>Blizzard owned (2,500 snowflakes, +4.5% generation)</span>
+        </label>
+        <button id="snowflakes-reset" class="ghost" type="button">Reset levels</button>
+        <button id="snowflakes-corruption-reset" class="ghost" type="button">Apply corruption reset</button>
+      </div>
+      <p class="hint">Corruption reset keeps Auto Catch and clears the other five levels plus Blizzard. Use it when a new corrupted run starts.</p>
+    </section>
+
+    <section class="panel results-panel">
+      <h2>2. Current generation</h2>
+      <div id="snowflakes-summary" aria-live="polite"></div>
+    </section>
+
+    <section class="panel results-panel">
+      <h2>3. Next-level ranking</h2>
+      <div class="rank-bar">
+        <button id="snowflakes-undo" class="ghost" type="button" disabled>Undo last change</button>
+        <span id="snowflakes-last-change" class="hint"></span>
+      </div>
+      <div id="snowflakes-ranking"></div>
+    </section>
+
+    <section class="panel results-panel">
+      <h2>4. Snowflake budget</h2>
+      <div class="snow-budget">
+        <label class="field">
+          <span class="field-label">Snowflakes on hand</span>
+          <input id="snowflakes-budget" type="number" min="0" step="1" value="0">
+        </label>
+        <button id="snowflakes-plan-apply" class="ghost" type="button" disabled>Apply plan</button>
+      </div>
+      <div id="snowflakes-plan" aria-live="polite"></div>
+    </section>
+
+    <section class="panel results-panel">
+      <h2>5. Cost to max</h2>
+      <div id="snowflakes-max"></div>
+    </section>
+
+    <section class="panel">
+      <details>
+        <summary>How the snowflake estimate works</summary>
+        <ul>
+          <li><strong>Snowfall:</strong> flakes fall every 12&ndash;20 s at level 0 (mean 16 s). Snowfall level N divides the interval by <code>1 + 0.05N</code>, so max level is 6&ndash;10 s and 450 flakes/hour before catch.</li>
+          <li><strong>Catch:</strong> Auto Catch level N catches <code>4N%</code> of flakes. At 0% no flakes are collected.</li>
+          <li><strong>Golden and Rainbow:</strong> Golden chance is rolled from all flakes; Rainbow chance is rolled only from Golden flakes. Golden pays <code>5 + golden level</code>; Rainbow pays the Golden multiplier times <code>5 + rainbow level</code>.</li>
+          <li><strong>Value per flake:</strong> <code>(1 &minus; G) &times; 1 + G(1 &minus; R) &times; M + GR &times; M &times; N</code>, where G is Golden chance, R is Rainbow chance, M is Golden multi and N is Rainbow multi.</li>
+          <li><strong>Flakes/hour:</strong> spawn rate &times; catch chance &times; value per flake. Blizzard adds 4.5% generation.</li>
+          <li><strong>Ranking:</strong> <code>(new flakes/hour &minus; current flakes/hour) &divide; next-level snowflake cost</code>. Payback is cost divided by the extra flakes/hour.</li>
+        </ul>
+        <p class="hint">Costs come from the wiki's exponential tables: Auto Catch base 10 ratio 1.4 cap 25; Snowfall base 10 ratio 1.25 cap 20; Golden chance base 100 ratio 1.4 cap 25; Golden multi base 250 ratio 1.4 cap 20; Rainbow chance base 500 ratio 1.4 cap 20; Rainbow multi base 1000 ratio 1.4 cap 20. Corruption adds levels to four of the five chance/multiplier upgrades and resets everything except Auto Catch. The budget plan is a greedy heuristic, not a proof of the best possible order. Event progress is not in ExportStats, so keep these levels up to date by hand. Event data reflects the wiki's v2.2.61 Snowflakes tables (checked 4 Dec 2026). Wiki: <a href="https://shminer.miraheze.org/wiki/Events" target="_blank" rel="noopener">Events</a> &middot; <a href="https://shminer.miraheze.org/wiki/Guides/Events_Guide" target="_blank" rel="noopener">Events guide</a>.</p>
+      </details>
     </section>
   </div>
 
@@ -1135,9 +1238,10 @@
     Legendary Fish uses the wiki's fishing and drone formulas.
     Bomb comparison and Goal ETA use community crafting formulas and wiki bar costs; the contract
     planner uses the wiki's contract cost tables; Max Damage uses the wiki's item effects and
-    the same contract factors; Best Floor to Farm is ported from the community sheet
+    the same contract factors; the Snowflake Optimizer uses the wiki's event upgrade costs and
+    generation formulas; Best Floor to Farm is ported from the community sheet
     <em>IOM - Best Floor To Farm V3.4.2</em> (CrisRody, Metzli, OrionAF). Not affiliated with the game. Verify before
-    spending gems or Contract Points.</p>
+    spending gems, snowflakes, or Contract Points.</p>
 </footer>
 
 <script src="model.js"></script>
@@ -1159,6 +1263,8 @@
 <script src="floortables.js"></script>
 <script src="floordata.js"></script>
 <script src="floors.js"></script>
+<script src="snowflakedata.js"></script>
+<script src="snowflakes.js"></script>
 <script src="tracker.js"></script>
 <script src="app.js"></script>
 </body>

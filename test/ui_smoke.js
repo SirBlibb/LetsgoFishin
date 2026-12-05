@@ -127,6 +127,12 @@ function legendaryDockRowsOf() {
   return table.children[1].children;
 }
 
+function snowflakeRowsOf() {
+  var root = byId["snowflakes-ranking"];
+  var table = root.children[0].children[0]; // .table-scroll > table
+  return table.children[1].children;
+}
+
 function countTags(node, tag) {
   var count = node && node.tagName === tag ? 1 : 0;
   (node && node.children ? node.children : []).forEach(function (child) {
@@ -177,6 +183,8 @@ require("../goals.js");
 require("../legendary.js");
 require("../contractdata.js");
 require("../contracts.js");
+require("../snowflakedata.js");
+require("../snowflakes.js");
 require("../damagedata.js");
 require("../damage.js");
 require("../floortables.js");
@@ -188,6 +196,7 @@ require("../app.js");
 
 var FM = global.FishModel;
 var ES = global.ExportStats;
+var SnowD = global.SnowflakeData;
 
 function countOptions(scope) {
   var n = 0;
@@ -316,6 +325,63 @@ check("contract summary view is saved",
 fire(byId["contracts-view-ranking"], "click");
 check("contract ranking toggle switches back", global.ContractTool.getState().view === "ranking" &&
   byId["contracts-ranking"].hidden === false && byId["contracts-summary"].hidden === true);
+
+/* ---- snowflakes --------------------------------------------------- */
+check("snowflake view hidden by default", byId["view-snowflakes"].hidden === true);
+check("snowflake badge is manual entry",
+  document.getElementById("snowflakes-badge").textContent === "Manual entry");
+var snowState = global.SnowflakeTool.getState();
+check("snowflake starts with all levels at 0",
+  SnowD.UPGRADES.every(function (u) { return snowState.levels[u.id] === 0; }));
+check("snowflake renders six level inputs",
+  byId["snowflakes-levels"].children[0].children.length === 6);
+check("snowflake summary renders", byId["snowflakes-summary"].children.length > 0);
+check("snowflake ranking has six rows", snowflakeRowsOf().length === 6);
+check("snowflake ranking starts with auto catch",
+  snowflakeRowsOf()[0].children[1].textContent === "Snowflake Auto Catch");
+check("snowflake undo starts disabled", byId["snowflakes-undo"].disabled === true);
+
+var snowBuy = findButton(snowflakeRowsOf()[0], "+1");
+fire(snowBuy, "click");
+check("snowflake +1 plans a level", global.SnowflakeTool.getState().levels.autoCatch === 1);
+check("snowflake +1 enables undo", byId["snowflakes-undo"].disabled === false);
+check("snowflake +1 updates the ranking", snowflakeRowsOf()[0].children[2].textContent === "1");
+fire(byId["snowflakes-undo"], "click");
+check("snowflake undo reverses the level", global.SnowflakeTool.getState().levels.autoCatch === 0);
+
+byId["snowflakes-budget"].value = "24";
+fire(byId["snowflakes-budget"], "input");
+check("snowflake budget builds a plan",
+  nodeText(byId["snowflakes-plan"]).indexOf("Snowflake Auto Catch") >= 0);
+check("snowflake plan can be applied", byId["snowflakes-plan-apply"].disabled === false);
+fire(byId["snowflakes-plan-apply"], "click");
+check("snowflake plan applies two auto catch levels",
+  global.SnowflakeTool.getState().levels.autoCatch === 2 &&
+  global.SnowflakeTool.getState().budget === 0);
+fire(byId["snowflakes-undo"], "click");
+check("snowflake plan undo restores the budget",
+  global.SnowflakeTool.getState().levels.autoCatch === 0 &&
+  global.SnowflakeTool.getState().budget === 24);
+
+var snowAuto = byId["snowflakes-level-autoCatch"];
+snowAuto.value = "3";
+fire(snowAuto, "input");
+fire(byId["snowflakes-corruption-reset"], "click");
+var snowCorrupted = global.SnowflakeTool.getState();
+check("corruption reset keeps auto catch", snowCorrupted.corrupted === true &&
+  snowCorrupted.levels.autoCatch === 3);
+check("corruption reset clears the other upgrades",
+  snowCorrupted.levels.snowfall === 0 && snowCorrupted.levels.goldenChance === 0 &&
+  snowCorrupted.levels.goldenMulti === 0 && snowCorrupted.levels.rainbowChance === 0 &&
+  snowCorrupted.levels.rainbowMulti === 0);
+check("corruption reset clears the snowflake balance", snowCorrupted.budget === 0);
+check("corruption note switches to corrupted caps",
+  byId["snowflakes-mode-note"].textContent.indexOf("Corrupted") >= 0);
+check("corruption raises the golden chance cap",
+  byId["snowflakes-level-goldenChance"].max === "25");
+check("snowflake state is saved",
+  JSON.parse(global.localStorage.getItem("obelisk-snowflakes-v1")).levels.autoCatch === 3 &&
+  JSON.parse(global.localStorage.getItem("obelisk-snowflakes-v1")).corrupted === true);
 
 /* ---- tracker ------------------------------------------------------ */
 check("tracker view hidden by default", byId["view-tracker"].hidden === true);

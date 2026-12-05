@@ -426,6 +426,17 @@
         : "No account yet - enter your multipliers by hand, or load an export for exact results.";
     }
 
+    var snowflakeBadge = document.getElementById("snowflakes-badge");
+    if (snowflakeBadge) {
+      snowflakeBadge.textContent = "Manual entry";
+      snowflakeBadge.className = "badge";
+    }
+
+    var snowflakeNote = document.getElementById("snowflakes-account-note");
+    if (snowflakeNote) {
+      snowflakeNote.textContent = "Event levels are not in ExportStats; enter them by hand.";
+    }
+
     // ContractTool owns #contracts-account-status so it can include the exact
     // OB level, cap increase, and cost reduction it is planning with.
   }
@@ -1028,6 +1039,7 @@
       accountRecord = null;
       if (ACCOUNT) ACCOUNT.clear();
       if (window.BombTool) window.BombTool.refreshAccount();
+      if (window.SnowflakeTool) window.SnowflakeTool.resetAll();
       if (window.GoalTool) window.GoalTool.resetAll();
       if (window.LegendaryTool) window.LegendaryTool.resetAll();
       if (window.ContractTool) window.ContractTool.resetAll();
@@ -1090,11 +1102,12 @@
   /* home / tool views                                                */
   /* ---------------------------------------------------------------- */
 
-  var VIEW_IDS = { home: "view-home", fishing: "view-fishing", legendary: "view-legendary", bombs: "view-bombs", goal: "view-goal", contracts: "view-contracts", damage: "view-damage", floors: "view-floors", tracker: "view-tracker" };
+  var VIEW_IDS = { home: "view-home", fishing: "view-fishing", snowflakes: "view-snowflakes", legendary: "view-legendary", bombs: "view-bombs", goal: "view-goal", contracts: "view-contracts", damage: "view-damage", floors: "view-floors", tracker: "view-tracker" };
 
   function routeFromHash(hash) {
     var h = String(hash || "").replace(/^#\/?/, "").toLowerCase();
     if (h === "fishing" || h === "fishing-optimizer") return "fishing";
+    if (h === "snowflakes" || h === "snowflake" || h === "snowflake-optimizer" || h === "event" || h === "event-snowflakes") return "snowflakes";
     if (h === "legendary" || h === "legendary-fish" || h === "legend" || h === "leg-fish" || h === "angler") return "legendary";
     if (h === "bombs" || h === "bomb" || h === "bomb-comparison" || h === "transmuter") return "bombs";
     if (h === "goal" || h === "goal-eta" || h === "eta" || h === "time-to-goal") return "goal";
@@ -1135,7 +1148,9 @@
     if (document.title !== undefined) {
       document.title = view === "fishing"
         ? "Let's Go Fishing - Gem Upgrade Optimizer"
-        : view === "legendary"
+        : view === "snowflakes"
+          ? "Snowflake Optimizer - Event Upgrade Planner"
+          : view === "legendary"
           ? "Legendary Fish - Average Catch Time"
           : view === "bombs"
             ? "Bomb of Plenty vs Transmuter - Obelisk Miner Tools"
@@ -1189,6 +1204,7 @@
     rebuild();
     renderAccountSummary();
     if (window.BombTool) window.BombTool.init();
+    if (window.SnowflakeTool) window.SnowflakeTool.init();
     if (window.GoalTool) window.GoalTool.init();
     if (window.LegendaryTool) window.LegendaryTool.init();
     if (window.ContractTool) window.ContractTool.init();

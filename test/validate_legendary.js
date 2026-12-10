@@ -218,6 +218,40 @@ check("Angler passive ticks include the buff", close(arr.anglerPassiveTicksPerSe
 check("Angler does not change the tick-proc average", close(arr.expectedTicksPerEvent, 3));
 check("Angler ticks per cycle", close(LD.anglerTicksPerCycle(ang), 2.72));
 
+/* ---- sushi burst ---------------------------------------------------- */
+
+var su = LD.defaults();
+su.dock = "Lake";
+su.rodPower = 49000;
+su.ticksPerFill = 5;
+su.polyCards = true;
+su.sushiTicksPerItem = 90;
+su.sushiCount = 100;
+su.forbiddenSushiCount = 0;
+check("default ticks per sushi is the 90 base", LD.sushiTicksPerItem(LD.defaults()) === 90);
+var sur = LD.compute(su);
+check("100 sushi at 90 ticks grants 9000 ticks", sur.sushiTicks === 9000);
+check("9000 ticks at 5 per fill is 1800 fills", sur.sushiFills === 1800);
+check("sushi chance is cumulative over fills", close(sur.sushiChance, 1 - Math.pow(1 - 6e-5, 1800)));
+check("sushi expected catches", close(sur.sushiExpectedCatches, 1800 * 6e-5));
+check("sushi needed for 50%", close(sur.sushiFor50,
+  Math.log(0.5) / Math.log1p(-6e-5) * 5 / 90));
+check("sushi needed for 99% exceeds the 50% figure", sur.sushiFor99 > sur.sushiFor90 && sur.sushiFor90 > sur.sushiFor50);
+check("sushiForChance helper matches compute", close(LD.sushiForChance(su, 0.9), sur.sushiFor90));
+
+su.forbiddenSushiCount = 1;
+var sur2 = LD.compute(su);
+check("one Forbidden Sushi adds 25000 ticks", sur2.sushiTicks === 9000 + 25000);
+check("Forbidden Sushi burst fills", close(sur2.sushiFills, 34000 / 5));
+
+var su0 = LD.defaults();
+su0.dock = "Lake";
+su0.polyCards = true;
+su0.sushiCount = 100;
+var sur0 = LD.compute(su0);
+check("ineligible dock has no sushi chance", sur0.sushiChance === 0 && sur0.steps === 0);
+check("ineligible dock sushi targets are infinite", sur0.sushiFor50 === Infinity);
+
 /* ---- sample export mapping ---------------------------------------- */
 
 var sampleRaw = fs.readFileSync(path.join(__dirname, "..", "sample_v2252.js"), "utf-8");
@@ -242,6 +276,9 @@ check("sample Cave cards are not polychrome", from.polyByDock.Cave === false);
 check("sample Abyss ticks include Motley School", from.dockTicks.Abyss === 24);
 check("sample Cave ticks include Motley School", from.dockTicks.Cave === 37);
 check("sample Galaxy ticks include Motley School", from.dockTicks.Galaxy === 77);
+check("sample sushi workshop level", from.sushiWorkshopLevel === 18);
+check("sample ticks per sushi is 90 + workshop", from.sushiTicksPerItem === 108);
+check("sample sushi ticks are known", from.sushiTicksKnown === true);
 
 var sampleInput = LD.defaults();
 sampleInput.rodPower = from.rodPower;
@@ -277,6 +314,8 @@ var app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf-8");
   "legendary-tick3x", "legendary-tickNote",
   "legendary-anglerEquipped", "legendary-anglerFueled", "legendary-anglerGrade",
   "legendary-anglerLevel", "legendary-anglerNote",
+  "legendary-sushiCount", "legendary-forbiddenSushi", "legendary-sushiTicks",
+  "legendary-sushiNote", "legendary-sushi",
   "legendary-hero", "legendary-warning", "legendary-facts", "legendary-timeline", "legendary-docks",
   "legendary-badge", "legendary-account-note"
 ].forEach(function (id) {

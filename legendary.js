@@ -198,6 +198,11 @@
     state.anglerFueled = a.anglerEquipped && a.anglerFueled;
     state.anglerGrade = a.anglerGrade;
     state.anglerUpgradeLevel = a.anglerUpgradeLevel;
+    if (a.sushiTicksKnown) {
+      state.sushiTicksPerItem = a.sushiTicksPerItem;
+      state.sushiWorkshopLevel = a.sushiWorkshopLevel;
+      state.sushiTicksKnown = true;
+    }
     state.polyKnown = a.polyKnown;
     if (a.polyKnown) state.polyByDock = a.polyByDock;
     else state.polyByDock = LD.defaults().polyByDock;
@@ -265,7 +270,10 @@
       anglerGrade: state.anglerGrade,
       anglerUpgradeLevel: state.anglerUpgradeLevel,
       ticksPerFill: selectedTicks(),
-      polyCards: !!state.polyCards
+      polyCards: !!state.polyCards,
+      sushiCount: state.sushiCount,
+      forbiddenSushiCount: state.forbiddenSushiCount,
+      sushiTicksPerItem: state.sushiTicksPerItem
     });
   }
 
@@ -490,6 +498,62 @@
     nodes.timeline.appendChild(box);
   }
 
+  function renderSushi(r) {
+    if (nodes.sushiNote) {
+      if (state.sushiTicksKnown) {
+        nodes.sushiNote.textContent = "Ticks per sushi: 90 base + " + fmtInt(state.sushiWorkshopLevel) +
+          " Workshop levels from your account = " + fmt(r.sushiTicksPerItemUsed) +
+          ". Add your Sushi Misc Card bonus (+5/10/20/37) and +1 per Forbidden Sushi eaten for an exact figure.";
+      } else {
+        nodes.sushiNote.textContent = "Ticks per sushi defaults to the 90 base. Import an account to add your " +
+          "Sushi Fishing Ticks Workshop level automatically, then add any Misc Card or eaten Forbidden Sushi bonuses by hand.";
+      }
+    }
+    if (!nodes.sushi) return;
+    nodes.sushi.innerHTML = "";
+
+    var card = el("div", "goal-eta-card");
+    var main = el("div", "goal-eta-main");
+    var amountText = fmtInt(r.sushiCount) + " sushi" +
+      (r.forbiddenSushiCount > 0 ? " + " + fmtInt(r.forbiddenSushiCount) + " Forbidden Sushi" : "");
+    main.appendChild(el("span", "goal-eta-label",
+      "Chance to catch " + r.dock.legendary + " from " + amountText));
+
+    var headline;
+    if (r.steps <= 0) headline = "-";
+    else headline = fmtFraction(r.sushiChance) + (r.polyCards ? "" : " *");
+    main.appendChild(el("div", "goal-eta-figure", headline));
+
+    var detail;
+    if (r.sushiTicks <= 0) {
+      detail = "Enter sushi above. Each sushi grants " + fmt(r.sushiTicksPerItemUsed) +
+        " instant fishing ticks (" + fmtInt(LD.FORBIDDEN_SUSHI_TICKS) + " per Forbidden Sushi).";
+    } else if (r.steps <= 0) {
+      detail = amountText + " grants " + fmt(r.sushiTicks) + " ticks = " + fmt(r.sushiFills) +
+        " dock fills, but there is no legendary roll until " + r.dock.lastFish + " reaches 100%.";
+    } else {
+      detail = amountText + " grants " + fmt(r.sushiTicks) + " ticks = " + fmt(r.sushiFills) +
+        " dock fills (" + fmt(r.sushiExpectedCatches) + " expected catches" +
+        (isFinite(r.secondsPerFill) && r.sushiFills > 0
+          ? ", about " + fmtDuration(r.sushiFills * r.secondsPerFill) + " worth of fills"
+          : "") + ").";
+      if (!r.polyCards) {
+        detail += " *Assumes all four polychrome cards for this dock.";
+      }
+    }
+    main.appendChild(el("p", "goal-eta-detail", detail));
+
+    if (r.steps > 0) {
+      var targets = "Sushi needed: about " + fmt(r.sushiFor50) + " for 50%, " +
+        fmt(r.sushiFor90) + " for 90%, " + fmt(r.sushiFor99) + " for 99% (at " +
+        fmt(r.sushiTicksPerItemUsed) + " ticks per sushi).";
+      main.appendChild(el("p", "goal-eta-detail", targets));
+    }
+
+    card.appendChild(main);
+    nodes.sushi.appendChild(card);
+  }
+
   function renderDocks() {
     nodes.docks.innerHTML = "";
     var rows = LD.DOCKS.map(function (d) {
@@ -608,6 +672,7 @@
     renderWarnings(r);
     renderFacts(r);
     renderTimeline(r);
+    renderSushi(r);
     renderDocks();
     updateNotes(r);
     renderStatus();
@@ -650,6 +715,10 @@
     }
     setNumber("anglerGrade", state.anglerGrade);
     setNumber("anglerLevel", state.anglerUpgradeLevel);
+
+    setNumber("sushiCount", state.sushiCount);
+    setNumber("forbiddenSushi", state.forbiddenSushiCount);
+    setNumber("sushiTicks", state.sushiTicksPerItem);
 
     if (nodes.ticksAuto) nodes.ticksAuto.checked = !!state.ticksAuto;
     setNumber("ticks", selectedTicks());
@@ -710,6 +779,9 @@
     bindNumber("fiveTick", "fiveTick");
     bindNumber("anglerGrade", "anglerGrade");
     bindNumber("anglerLevel", "anglerUpgradeLevel");
+    bindNumber("sushiCount", "sushiCount");
+    bindNumber("forbiddenSushi", "forbiddenSushiCount");
+    bindNumber("sushiTicks", "sushiTicksPerItem");
 
     if (nodes.ticks) {
       nodes.ticks.addEventListener("input", function () {
@@ -766,7 +838,8 @@
       "droneBase", "droneMulti", "tier2", "tickReduction", "tick3x", "doubleTick",
       "tripleTick", "fiveTick", "anglerEquipped", "anglerFueled", "anglerGrade",
       "anglerLevel", "dockNote", "powerNote", "tickNote", "anglerNote", "hero",
-      "warning", "facts", "timeline", "docks"
+      "warning", "facts", "timeline", "docks", "sushiCount", "forbiddenSushi",
+      "sushiTicks", "sushiNote", "sushi"
     ].forEach(function (id) {
       nodes[id] = document.getElementById("legendary-" + id);
     });

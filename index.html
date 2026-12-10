@@ -493,20 +493,41 @@
       </details>
     </section>
 
+    <section class="panel">
+      <h2>5. Sushi burst</h2>
+      <p class="lead">Sushi grants instant fishing ticks, and every dock fill those ticks buy is a legendary roll. Enter how much sushi you plan to burn to see your chance of catching it in that burst. Forbidden Sushi grants 25,000 ticks each, so one is worth hundreds of regular sushi.</p>
+      <div class="goal-controls">
+        <label class="field">
+          <span class="field-label">Sushi to use</span>
+          <input id="legendary-sushiCount" type="number" min="0" step="1" value="100">
+        </label>
+        <label class="field">
+          <span class="field-label">Forbidden Sushi to use</span>
+          <input id="legendary-forbiddenSushi" type="number" min="0" step="1" value="0">
+        </label>
+        <label class="field">
+          <span class="field-label">Fishing ticks per sushi</span>
+          <input id="legendary-sushiTicks" type="number" min="0" step="1" value="90">
+        </label>
+      </div>
+      <p id="legendary-sushiNote" class="hint"></p>
+      <div id="legendary-sushi" aria-live="polite"></div>
+    </section>
+
     <section class="panel results-panel">
-      <h2>5. Expected catch time</h2>
+      <h2>6. Expected catch time</h2>
       <div id="legendary-hero" aria-live="polite"></div>
       <div id="legendary-warning" class="legendary-warning"></div>
       <div id="legendary-facts"></div>
     </section>
 
     <section class="panel results-panel">
-      <h2>6. Odds over time</h2>
+      <h2>7. Odds over time</h2>
       <div id="legendary-timeline"></div>
     </section>
 
     <section class="panel results-panel">
-      <h2>7. All docks</h2>
+      <h2>8. All docks</h2>
       <p class="lead">The same setup compared across every dock. Times assume the fisher and every fishing drone are assigned to the selected dock.</p>
       <div id="legendary-docks"></div>
     </section>
@@ -524,6 +545,7 @@
           <li><strong>Angler ticks:</strong> the suit gives 2 ticks per <code>1140 &minus; 40 &times; suit level</code> second cycle while equipped. While fuelled it also has a 1% chance per cycle of <code>6 &times; (grade + 1)</code> extra ticks, so the expected Angler rate is <code>(2 + 1% &times; 6 &times; (grade + 1)) &divide; cycle seconds</code>.</li>
           <li><strong>Ticks per second:</strong> <code>ticks per event &divide; tick bar seconds + Angler passive ticks</code>. Dock fills per second is ticks per second divided by the ticks required for that dock.</li>
           <li><strong>Average catch time:</strong> <code>1 &divide; (dock fills per second &times; legendary chance per fill)</code>. Median and 90%/95%/99% times use the geometric distribution, not a simple multiplication.</li>
+          <li><strong>Sushi burst:</strong> sushi grants <code>90 + Workshop level</code> fishing ticks each (plus <code>+5/10/20/37</code> from the Sushi Misc Card and <code>+1</code> per eaten Forbidden Sushi, which you add in the ticks-per-sushi field by hand), and Forbidden Sushi grants <code>25,000</code> ticks. Burst chance is <code>1 &minus; (1 &minus; chance per fill) ^ (burst ticks &divide; ticks per fill)</code>; sushi ticks are granted outright, so double / triple / 5x procs do not apply to them.</li>
         </ul>
         <p class="hint">Assumptions: every fishing drone and the fisher are on the selected dock; game speed does not affect normal fishing ticks (Angler drone ticks are treated as real-time); offline ticks are identical to online; tick overflow carries into the next dock fill; each full 100% of catch chance is one step (so 199% is still 1/150,000); and the Angler stays equipped and fuelled. The 3x tick buff is temporary, so leave it off for a long-run average. The result is a long-run average, not a guarantee for a single attempt: lucky and unlucky streaks are normal. Legendary fish odds may be seeded or changed by the game, so check important decisions in-game. Wiki sources: <a href="https://shminer.miraheze.org/wiki/Fishing" target="_blank" rel="noopener">Fishing</a>, <a href="https://shminer.miraheze.org/wiki/Drones" target="_blank" rel="noopener">Drones</a>.</p>
       </details>

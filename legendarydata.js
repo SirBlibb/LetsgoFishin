@@ -7,6 +7,12 @@
  * full 100% of last-fish catch chance (capped at 9 steps), and a fuelled Angler
  * drone divides the denominator by 1 + 2% x (grade + 1).
  *
+ * Sushi is a Tier 2 item that grants instant fishing ticks (90 base, +1 per
+ * Sushi Fishing Ticks Workshop level, plus Misc Card and eaten Forbidden
+ * Sushi bonuses), and Forbidden Sushi grants 25,000 ticks. Those ticks fill
+ * dock meters exactly like normal ticks, so a sushi burst is just a number
+ * of extra legendary rolls: fills = ticks / ticks per fill.
+ *
  * Exposed as window.LegendaryData. Pure functions, no DOM.
  */
 (function (global) {
@@ -25,6 +31,9 @@
   var ANGLER_PASSIVE_TICKS = 2;
   var ANGLER_PASSIVE_BASE_SECONDS = 1140;
   var ANGLER_PASSIVE_SECONDS_PER_LEVEL = 40;
+  var SUSHI_BASE_TICKS = 90;
+  var SUSHI_WORKSHOP_CAP = 42;
+  var FORBIDDEN_SUSHI_TICKS = 25000;
 
   // Last fish rating comes from the wiki's Aquarium tables.
   var DOCKS = [
@@ -110,6 +119,12 @@
       anglerFueled: false,
       anglerGrade: 0,
       anglerUpgradeLevel: 0,
+
+      sushiCount: 100,
+      forbiddenSushiCount: 0,
+      sushiTicksPerItem: SUSHI_BASE_TICKS,
+      sushiWorkshopLevel: 0,
+      sushiTicksKnown: false,
 
       ticksAuto: true,
       ticksPerFill: 5,
@@ -199,6 +214,17 @@
       : 0;
     if (!suitLevels) missing.push("drones_suit_level_array[8]");
 
+    // Sushi Fishing Ticks workshop upgrade: workshop_array[24], +1 tick per
+    // level (cap 42). The Sushi Misc Card (+5/10/20/37) and eaten Forbidden
+    // Sushi (+1 each, cap 10) bonuses are not in the export mapping we trust,
+    // so the account value is a floor the player can raise by hand.
+    var workshop = Array.isArray(s.workshop_array) ? s.workshop_array : null;
+    var sushiWorkshopLevel = workshop && typeof workshop[24] === "number" && isFinite(workshop[24])
+      ? clamp(Math.floor(workshop[24]), 0, SUSHI_WORKSHOP_CAP)
+      : 0;
+    var sushiTicksKnown = !!(workshop && typeof workshop[24] === "number" && isFinite(workshop[24]));
+    if (!sushiTicksKnown) missing.push("workshop_array[24]");
+
     var cards = polyFromStats(s);
     if (!cards.known) missing.push("fishing_regular_card_array");
 
@@ -218,6 +244,10 @@
       anglerFueled: takeBool("is_drone_angler_equipped_and_fueled", false),
       anglerGrade: anglerGrade,
       anglerUpgradeLevel: anglerLevel,
+
+      sushiWorkshopLevel: sushiWorkshopLevel,
+      sushiTicksPerItem: SUSHI_BASE_TICKS + sushiWorkshopLevel,
+      sushiTicksKnown: sushiTicksKnown,
 
       polyByDock: cards.map,
       polyKnown: cards.known,
@@ -270,6 +300,52 @@
     var steps = legendarySteps(catchChance(s));
     if (steps <= 0) return 0;
     return steps * anglerFactor(s) / LEGENDARY_DENOMINATOR;
+  }
+
+  function sushiTicksPerItem(input) {
+    var s = input || {};
+    return nonNeg(s.sushiTicksPerItem, SUSHI_BASE_TICKS);
+  }
+
+  function ticksPerFillFor(input) {
+    var s = input || {};
+    var d = dockById(s.dock) || DOCKS[0];
+    return Math.max(1, nonNeg(s.ticksPerFill, d.baseTicks) || d.baseTicks);
+  }
+
+  // Extra dock fills (and legendary rolls) from a sushi burst. Sushi ticks
+  // are granted outright and processed one by one, with no double / triple /
+  // 5x proc roll, so fills is simply total ticks / ticks per fill.
+  function sushiBurst(input) {
+    var s = input || {};
+    var ticksPerItem = sushiTicksPerItem(s);
+    var count = Math.floor(nonNeg(s.sushiCount, 0));
+    var forbidden = Math.floor(nonNeg(s.forbiddenSushiCount, 0));
+    var ticks = count * ticksPerItem + forbidden * FORBIDDEN_SUSHI_TICKS;
+    var fills = ticks / ticksPerFillFor(s);
+    var p = legendaryChancePerFill(s);
+    var chance = p > 0 && fills > 0 ? 1 - Math.pow(1 - p, fills) : 0;
+    return {
+      ticksPerItem: ticksPerItem,
+      sushiCount: count,
+      forbiddenSushiCount: forbidden,
+      ticks: ticks,
+      fills: fills,
+      chancePerFill: p,
+      chance: chance,
+      expectedCatches: fills * p
+    };
+  }
+
+  // Regular sushi needed for a `q` chance of at least one catch, at the
+  // input's ticks-per-sushi rate. Infinity when the dock cannot roll yet.
+  function sushiForChance(input, q) {
+    var s = input || {};
+    var p = legendaryChancePerFill(s);
+    var perItem = sushiTicksPerItem(s);
+    if (!(p > 0) || !(perItem > 0) || !(q > 0 && q < 1)) return Infinity;
+    var fillsNeeded = Math.log(1 - q) / Math.log1p(-p);
+    return fillsNeeded * ticksPerFillFor(s) / perItem;
   }
 
   function tickSeconds(input) {
@@ -390,6 +466,11 @@
       };
     });
 
+    var burst = sushiBurst(s);
+    var sushiFor50 = sushiForChance(s, 0.5);
+    var sushiFor90 = sushiForChance(s, 0.9);
+    var sushiFor99 = sushiForChance(s, 0.99);
+
     var nextStepPower = steps < LEGENDARY_MAX_STEPS
       ? (steps + 1) * LEGENDARY_STEP_SIZE / 100 * d.rating
       : null;
@@ -433,6 +514,17 @@
       quantiles: quantiles,
       within: within,
 
+      sushiTicksPerItemUsed: burst.ticksPerItem,
+      sushiCount: burst.sushiCount,
+      forbiddenSushiCount: burst.forbiddenSushiCount,
+      sushiTicks: burst.ticks,
+      sushiFills: burst.fills,
+      sushiChance: burst.chance,
+      sushiExpectedCatches: burst.expectedCatches,
+      sushiFor50: sushiFor50,
+      sushiFor90: sushiFor90,
+      sushiFor99: sushiFor99,
+
       powerFor100: d.rating,
       powerFor900: d.rating * LEGENDARY_MAX_STEPS,
       nextStepPower: nextStepPower,
@@ -454,6 +546,9 @@
     ANGLER_PASSIVE_TICKS: ANGLER_PASSIVE_TICKS,
     ANGLER_PASSIVE_BASE_SECONDS: ANGLER_PASSIVE_BASE_SECONDS,
     ANGLER_PASSIVE_SECONDS_PER_LEVEL: ANGLER_PASSIVE_SECONDS_PER_LEVEL,
+    SUSHI_BASE_TICKS: SUSHI_BASE_TICKS,
+    SUSHI_WORKSHOP_CAP: SUSHI_WORKSHOP_CAP,
+    FORBIDDEN_SUSHI_TICKS: FORBIDDEN_SUSHI_TICKS,
     defaults: defaults,
     dockById: dockById,
     tickForDock: tickForDock,
@@ -465,6 +560,9 @@
     legendarySteps: legendarySteps,
     anglerFactor: anglerFactor,
     legendaryChancePerFill: legendaryChancePerFill,
+    sushiTicksPerItem: sushiTicksPerItem,
+    sushiBurst: sushiBurst,
+    sushiForChance: sushiForChance,
     tickSeconds: tickSeconds,
     expectedTicksPerEvent: expectedTicksPerEvent,
     anglerTicksPerCycle: anglerTicksPerCycle,

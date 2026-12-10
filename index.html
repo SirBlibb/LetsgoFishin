@@ -24,6 +24,7 @@
       <a href="#/contracts" data-nav="contracts">Contract planner</a>
       <a href="#/damage" data-nav="damage">Max damage</a>
       <a href="#/floors" data-nav="floors">Best floor</a>
+      <a href="#/arch" data-nav="arch">Arch simulator</a>
       <a href="#/tracker" data-nav="tracker">Tracker</a>
     </nav>
   </div>
@@ -175,6 +176,21 @@
           <div class="tool-card-footer">
             <span id="floors-account-note" class="hint"></span>
             <a class="button-link" href="#/floors">Open tool</a>
+          </div>
+        </article>
+
+        <article class="tool-card">
+          <div class="tool-card-head">
+            <div>
+              <h3>Arch Simulator</h3>
+              <p class="tool-kicker">Best archaeology skill points</p>
+            </div>
+            <span id="arch-badge" class="badge">Manual entry</span>
+          </div>
+          <p>Simulates one Ascension 0 archaeology run and finds the best Strength / Agility / Perception / Intellect / Luck split for a target fragment tier, or for your deepest run.</p>
+          <div class="tool-card-footer">
+            <span id="arch-account-note" class="hint"></span>
+            <a class="button-link" href="#/arch">Open tool</a>
           </div>
         </article>
 
@@ -1157,6 +1173,141 @@
     </section>
   </div>
 
+  <!-- ============================= ARCH ============================= -->
+  <div id="view-arch" class="view" hidden>
+    <section class="panel tool-header-panel">
+      <a class="back-link" href="#/home">&larr; All tools</a>
+      <div class="tool-title-row">
+        <div>
+          <h2>Arch Simulator <span class="title-sub">Best skill points (Ascension 0)</span></h2>
+          <p class="lead">Enter your archaeology skill points, simulate one run, then find the best allocation for a target fragment tier or for your deepest run.</p>
+        </div>
+      </div>
+      <div class="tool-account-bar">
+        <span id="arch-account-status" class="hint"></span>
+        <a class="ghost-link" href="#/home">Change account data</a>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>1. Your build</h2>
+      <div class="goal-controls">
+        <label class="field">
+          <span class="field-label">Total skill points available</span>
+          <input id="arch-total-points" type="number" min="0" max="200" step="1" value="0">
+        </label>
+        <label class="field">
+          <span class="field-label">Stage cap</span>
+          <input id="arch-stage-cap" type="number" min="1" max="500" step="1" value="150">
+        </label>
+      </div>
+      <p class="hint" id="arch-points-note"></p>
+      <div id="arch-skills"></div>
+      <div class="snow-options">
+        <button id="arch-reset-build" class="ghost" type="button">Reset build</button>
+      </div>
+    </section>
+
+    <section class="panel acc-panel">
+      <details class="acc" id="arch-lump-details">
+        <summary>
+          <span class="acc-title">2. Lump bonuses (upgrades, cards, bundles)</span>
+          <span class="acc-sub">Everything beyond your skill points, from the arch stats popup</span>
+          <span class="acc-icon" aria-hidden="true"></span>
+        </summary>
+        <div class="acc-body">
+          <div class="arch-import" id="arch-import-drop">
+            <p class="hint"><strong>Import from a screenshot:</strong> open the in-game Archaeology stats popup,
+              take a screenshot, then drop it here, paste it (Ctrl+V), or pick the file. Reading happens in
+              your browser via OCR — the image is never uploaded — and nothing is applied until you review
+              the converted values. <strong>Crop the screenshot to just the stats popup first</strong> (zoom
+              into the popup in your gallery and screenshot that, or crop the image): whole-screen shots have
+              very small text and often read as zero stats. Make sure section 1 shows the skill allocation you
+              had when the screenshot was taken: popup totals are converted to lump bonuses by subtracting your
+              skills, and the archaeology level in the screenshot also suggests your total skill points.
+              If you own the +5 stat-caps upgrade or any skill-buff upgrades, set those lump fields at the
+              bottom of this section first (e.g. Luck caps at 30, not 25, with the caps upgrade).</p>
+            <details>
+              <summary>See a reference crop</summary>
+              <p class="hint">Crop from just below the top counters to just above the upgrade cards, keeping the
+                popup's full width and both stat columns. Import the cropped image (panel 2), not the whole
+                screen (panel 1).</p>
+              <img src="crop-reference.png" alt="Reference: a full phone screenshot with the archaeology stats popup outlined in red, and below it the same popup cropped to fill the frame" style="width:100%;max-width:420px;height:auto;border-radius:8px">
+            </details>
+            <div class="snow-options">
+              <label class="ghost-link" for="arch-import-file">Choose screenshot</label>
+              <input id="arch-import-file" type="file" accept="image/*" hidden>
+              <button id="arch-import-paste" class="ghost" type="button">Paste image from clipboard</button>
+            </div>
+            <p class="hint" id="arch-import-status" aria-live="polite"></p>
+            <div id="arch-import-review" aria-live="polite"></div>
+          </div>
+          <div id="arch-lump"></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel results-panel">
+      <h2>3. Current run</h2>
+      <div id="arch-summary" aria-live="polite"></div>
+      <div id="arch-fragments"></div>
+    </section>
+
+    <section class="panel results-panel">
+      <h2>4. Best allocation</h2>
+      <div class="goal-mode" role="group" aria-label="Optimizer objective">
+        <label class="goal-mode-option">
+          <input type="radio" id="arch-obj-deepest" name="arch-objective" value="deepest" checked>
+          <span>Deepest run</span>
+        </label>
+        <label class="goal-mode-option">
+          <input type="radio" id="arch-obj-fragments" name="arch-objective" value="fragments">
+          <span>Target fragment tier</span>
+        </label>
+      </div>
+      <div class="goal-controls">
+        <label class="field">
+          <span class="field-label">Fragment tier to farm</span>
+          <select id="arch-obj-rarity">
+            <option value="common">Common</option>
+            <option value="rare">Rare</option>
+            <option value="epic">Epic</option>
+            <option value="legendary">Legendary</option>
+            <option value="mythic" selected>Mythic</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">Deepest run ranks by highest stage reached in one run. Target fragment tier ranks by that tier's fragments per second, so fast low-stamina farming builds can win even if they go less deep.</p>
+      <div class="snow-options">
+        <button id="arch-optimize" type="button">Find best allocation</button>
+        <button id="arch-apply-plan" class="ghost" type="button" disabled>Apply recommended</button>
+        <button id="arch-undo" class="ghost" type="button" disabled>Undo last change</button>
+        <span id="arch-last-change" class="hint"></span>
+      </div>
+      <div id="arch-plan" aria-live="polite"></div>
+    </section>
+
+    <section class="panel results-panel">
+      <h2>5. Next point &amp; swaps</h2>
+      <div id="arch-next"></div>
+      <div id="arch-swaps"></div>
+    </section>
+
+    <section class="panel">
+      <details>
+        <summary>How this estimate works</summary>
+        <p>An expected-value port of the community Rust optimizer (<a href="https://github.com/lightbeamsoup/ob_arch_optimizer" target="_blank" rel="noopener">ob_arch_optimizer</a>) and the wiki's <a href="https://shminer.miraheze.org/wiki/Archaeology" target="_blank" rel="noopener">Archaeology</a> tables, Ascension 0 only. One run starts at stage 1 with full stamina; each block takes hp &divide; expected damage per hit attacks, each destroyed block refunds stamina mods in expectation, and the last stage counts fractionally.</p>
+        <ul>
+          <li><strong>Skills:</strong> Strength +1 flat damage, +1% damage, +3% crit damage (cap 50); Agility +5 stamina, +1% crit chance, +0.2% speed mod chance (50); Perception +4% fragment gain, +0.3% loot mod chance, +2 armor penetration (25); Intellect +5% exp gain, +0.3% exp mod chance, +3% armor penetration (25); Luck +2% crit chance, +0.2% all mod chances (25). Base damage 10, base stamina 100. The stage-42 upgrade raises every cap by 5 (Luck 30), and the skill-buff upgrades raise per-level values (at buff 5: Strength +2 flat/+1.5% damage, Agility +10 stamina/+0.30% speed mod, Perception +7 armor pen, Intellect +10% exp per level) — both are lump fields in section 2.</li>
+          <li><strong>Damage:</strong> base hit = flat damage &times; (1 + damage %); crits are hierarchical (crit x1.5&times;(1+crit damage %), then super x2&times;(1+super crit damage %), then ultra x3&times;(1+ultra crit damage %)); armor is reduced by <code>max(0, armor &times; (1 &minus; pen %) &minus; pen flat)</code> and every hit deals at least 1.</li>
+          <li><strong>Blocks:</strong> 24 per stage from the wiki spawn weights (boss floors have fixed mixes), highest unlocked tier per rarity, hp/armor x2 at stage 100 and x4 at stage 150. Divine blocks are Ascension 1 content and are excluded here.</li>
+          <li><strong>Optimizer:</strong> greedy - repeatedly add the point whose full simulated run scores best for your objective, then apply improving single-point swaps. Close to optimal for this model, not a proof.</li>
+        </ul>
+        <p class="hint">Caveats: abilities (Enrage / Flurry / Quake), crosshairs and block cards are not simulated attack-by-attack; fold their average effect into the lump bonuses in section 2. Stamina-mod refunds ignore the max-stamina cap, and hits-to-kill uses expected damage (no rounding up per block), so short early runs can differ from the in-game result. ExportStats records no archaeology progress, so arch level, skills and upgrades are always manual. Ascension 1/2 (Divinity, Corruption, Divine fragments) are not covered yet.</p>
+      </details>
+    </section>
+  </div>
+
   <!-- ============================ TRACKER =========================== -->
   <div id="view-tracker" class="view" hidden>
     <section class="panel tool-header-panel">
@@ -1287,6 +1438,8 @@
 <script src="floors.js"></script>
 <script src="snowflakedata.js"></script>
 <script src="snowflakes.js"></script>
+<script src="archdata.js"></script>
+<script src="arch.js"></script>
 <script src="tracker.js"></script>
 <script src="app.js"></script>
 </body>

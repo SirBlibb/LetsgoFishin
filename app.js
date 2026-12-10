@@ -437,6 +437,17 @@
       snowflakeNote.textContent = "Event levels are not in ExportStats; enter them by hand.";
     }
 
+    var archBadge = document.getElementById("arch-badge");
+    if (archBadge) {
+      archBadge.textContent = "Manual entry";
+      archBadge.className = "badge";
+    }
+
+    var archNote = document.getElementById("arch-account-note");
+    if (archNote) {
+      archNote.textContent = "Arch level, skills and upgrades are not in ExportStats; enter them by hand.";
+    }
+
     // ContractTool owns #contracts-account-status so it can include the exact
     // OB level, cap increase, and cost reduction it is planning with.
   }
@@ -1040,6 +1051,7 @@
       if (ACCOUNT) ACCOUNT.clear();
       if (window.BombTool) window.BombTool.refreshAccount();
       if (window.SnowflakeTool) window.SnowflakeTool.resetAll();
+      if (window.ArchTool) window.ArchTool.resetAll();
       if (window.GoalTool) window.GoalTool.resetAll();
       if (window.LegendaryTool) window.LegendaryTool.resetAll();
       if (window.ContractTool) window.ContractTool.resetAll();
@@ -1102,7 +1114,7 @@
   /* home / tool views                                                */
   /* ---------------------------------------------------------------- */
 
-  var VIEW_IDS = { home: "view-home", fishing: "view-fishing", snowflakes: "view-snowflakes", legendary: "view-legendary", bombs: "view-bombs", goal: "view-goal", contracts: "view-contracts", damage: "view-damage", floors: "view-floors", tracker: "view-tracker" };
+  var VIEW_IDS = { home: "view-home", fishing: "view-fishing", snowflakes: "view-snowflakes", legendary: "view-legendary", bombs: "view-bombs", goal: "view-goal", contracts: "view-contracts", damage: "view-damage", floors: "view-floors", arch: "view-arch", tracker: "view-tracker" };
 
   function routeFromHash(hash) {
     var h = String(hash || "").replace(/^#\/?/, "").toLowerCase();
@@ -1115,6 +1127,7 @@
     if (h === "damage" || h === "max-damage" || h === "maxdamage" || h === "dps" || h === "hit") return "damage";
     if (h === "floors" || h === "floor" || h === "best-floor" || h === "best-ore" || h === "best-veins" ||
         h === "farm" || h === "floors/ore" || h === "floors/veins") return "floors";
+    if (h === "arch" || h === "archaeology" || h === "arch-sim" || h === "arch-simulator" || h === "archaeology-simulator") return "arch";
     if (h === "tracker" || h === "progress" || h === "growth" || h === "history") return "tracker";
     return "home";
   }
@@ -1162,8 +1175,10 @@
                   ? "Max Damage - Consumables and Damage Contracts"
                   : view === "floors"
                     ? "Best Floor to Farm - Obelisk Miner Tools"
-                    : view === "tracker"
-                      ? "Tracker - Obelisk Miner Tools"
+                    : view === "arch"
+                      ? "Arch Simulator - Best Skill Points - Obelisk Miner Tools"
+                      : view === "tracker"
+                        ? "Tracker - Obelisk Miner Tools"
                       : "Obelisk Miner Tools";
     }
   }
@@ -1210,6 +1225,7 @@
     if (window.ContractTool) window.ContractTool.init();
     if (window.DamageTool) window.DamageTool.init();
     if (window.FloorTool) window.FloorTool.init();
+    if (window.ArchTool) window.ArchTool.init();
     if (window.TrackerTool) window.TrackerTool.init();
 
     var note = document.getElementById("save-note");

@@ -191,6 +191,8 @@ require("../floortables.js");
 require("../floordata.js");
 require("../floors.js");
 require("../tracker.js");
+require("../archdata.js");
+require("../arch.js");
 require("../sample_v2252.js");
 require("../app.js");
 
@@ -382,6 +384,72 @@ check("corruption raises the golden chance cap",
 check("snowflake state is saved",
   JSON.parse(global.localStorage.getItem("obelisk-snowflakes-v1")).levels.autoCatch === 3 &&
   JSON.parse(global.localStorage.getItem("obelisk-snowflakes-v1")).corrupted === true);
+
+/* ---- arch simulator ------------------------------------------------- */
+check("arch view hidden by default", byId["view-arch"].hidden === true);
+check("arch badge is manual entry", document.getElementById("arch-badge").textContent === "Manual entry");
+var archState = global.ArchTool.getState();
+check("arch starts with zero skills", archState.skills.strength === 0 && archState.totalPoints === 0);
+check("arch renders five skill inputs", byId["arch-skills"].children[0].children.length === 5);
+check("arch renders lump bonus inputs", byId["arch-lump"].children[0].children.length >= 20);
+check("arch summary renders a run", byId["arch-summary"].children.length > 0);
+check("arch next-point ranking renders skills", nodeText(byId["arch-next"]).indexOf("Strength") >= 0);
+check("arch undo starts disabled", byId["arch-undo"].disabled === true);
+
+var archStr = byId["arch-skill-strength"];
+archStr.value = "10";
+fire(archStr, "input");
+check("arch skill input updates state", global.ArchTool.getState().skills.strength === 10);
+
+byId["arch-total-points"].value = "50";
+fire(byId["arch-total-points"], "input");
+fire(byId["arch-optimize"], "click");
+check("arch optimizer produces a plan", global.ArchTool.getState().hasPlan === true);
+check("arch plan names a recommended allocation",
+  nodeText(byId["arch-plan"]).indexOf("Recommended allocation") >= 0);
+check("arch apply-plan enables after optimizing", byId["arch-apply-plan"].disabled === false);
+fire(byId["arch-apply-plan"], "click");
+check("arch applied plan spends every point",
+  global.ArchData.pointsSpent(global.ArchTool.getState().skills) === 50);
+check("arch apply enables undo", byId["arch-undo"].disabled === false);
+fire(byId["arch-undo"], "click");
+check("arch undo restores the pre-apply build", global.ArchTool.getState().skills.strength === 10);
+
+byId["arch-obj-fragments"].checked = true;
+fire(byId["arch-obj-fragments"], "change");
+check("arch objective switches to fragments", global.ArchTool.getState().objectiveType === "fragments");
+byId["arch-obj-rarity"].value = "common";
+fire(byId["arch-obj-rarity"], "change");
+check("arch objective rarity switches", global.ArchTool.getState().objectiveRarity === "common");
+check("arch state is saved",
+  JSON.parse(global.localStorage.getItem("obelisk-arch-v1")).skills.strength === 10);
+
+var archParsed = global.ArchTool.importFromText([
+  "Archaeology Level: 96", "Damage: 737", "Max Stamina: 1518",
+  "Crit Chance: 98.25%", "Exp Gain: 8.20x", "Highest Stage: 143"
+].join("\n"));
+check("arch screenshot import parses stats", !!archParsed && archParsed.recognized.length === 5);
+check("arch screenshot import waits for review", global.ArchTool.getState().hasPendingImport === true);
+check("arch import review shows the damage conversion",
+  nodeText(byId["arch-import-review"]).indexOf("flatDamage") >= 0);
+var archApply = findButton(byId["arch-import-review"], "Apply import");
+check("arch import review has an apply button", !!archApply);
+fire(archApply, "click");
+check("arch import applies lump bonuses and suggested points",
+  global.ArchTool.getState().lump.flatDamage > 0 && global.ArchTool.getState().totalPoints === 96);
+check("arch import clears the pending review", global.ArchTool.getState().hasPendingImport === false);
+fire(byId["arch-undo"], "click");
+check("arch undo reverts an import", global.ArchTool.getState().lump.flatDamage === 0 &&
+  global.ArchTool.getState().totalPoints === 50);
+
+var archCapBonus = byId["arch-lump-statCapBonus"];
+archCapBonus.value = "5";
+fire(archCapBonus, "input");
+var archLuck = byId["arch-skill-luck"];
+check("arch luck cap rises with the stat-cap lump", archLuck.max === "30");
+archLuck.value = "30";
+fire(archLuck, "input");
+check("arch luck accepts 30 with raised caps", global.ArchTool.getState().skills.luck === 30);
 
 /* ---- tracker ------------------------------------------------------ */
 check("tracker view hidden by default", byId["view-tracker"].hidden === true);

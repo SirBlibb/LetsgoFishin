@@ -10,6 +10,7 @@ A static website with a shared **account importer** plus tools for *Idle Obelisk
 - **Best Floor to Farm** ranks all 132 dungeon floors for any ore or vein, with Void Drone and bomb advice, warnings and a what-if stats editor.
 - **Contract Point Planner** ranks all 34 contract upgrades for a chosen mix of ore, veins, stars, bars, and damage, then turns spare CP (or a full respec) into an ordered spend plan.
 - **Max Damage** shows the biggest pickaxe and bomb hit you can reach with damage consumables toggled on and the damage contracts maxed, with a crit-tier breakdown and current-vs-max comparison.
+- **Arch Simulator** (Ascension 0) simulates one archaeology run from your skill points and lump upgrade bonuses, then finds the best Strength / Agility / Perception / Intellect / Luck split for a target fragment tier or for your deepest run.
 - **Tracker** records every imported ExportStats JSON as a dated snapshot and charts any stat's growth over time, with one-metric or normalized multi-stat graphs.
 
 The fishing optimizer is a faithful JavaScript port of the community Google Sheet **"Let's Go
@@ -35,7 +36,8 @@ No build step, no server: open `index.html` in a browser.
    **Snowflake Optimizer** (`#/snowflakes`), **Legendary Fish** (`#/legendary`),
    **Bomb comparison** (`#/bombs`), **Goal ETA** (`#/goal`,
    home card only), **Contract planner** (`#/contracts`), **Max damage** (`#/damage`),
-   **Best floor** (`#/floors`, `#/floors/veins`), or **Tracker** (`#/tracker`). A refresh or
+   **Best floor** (`#/floors`, `#/floors/veins`), **Arch Simulator** (`#/arch`), or
+   **Tracker** (`#/tracker`). A refresh or
    bookmark reopens the tool directly.
 4. Anything the game did not record (a few bar levels, bundles, statues, etc.) stays at 0 and is
    shown as a manual field - fill those in inside the tool.
@@ -60,8 +62,8 @@ The home page (`#/home`) is the account hub:
 - **Reset** clears the saved account, the fishing tool's settings, the bomb tool's current values
   and floor/portal inputs, the goal tool's targets and measured rate, the legendary fish tool's
   dock and power/tick values, the contract planner's budget, weights, and manual levels, the
-  snowflake optimizer's levels and budget, the Max Damage tool's scenario and hand edits, and the
-  Best Floor tool's saved mode and what-if stats.
+  snowflake optimizer's levels and budget, the Max Damage tool's scenario and hand edits, the
+  Best Floor tool's saved mode and what-if stats, and the Arch Simulator's build and lump bonuses.
   It does **not** clear the Tracker's snapshot history; use **Clear history** on the Tracker page
   for that.
 - Tools read the account through `window.AccountStore` (`account.js`), so future tools can be added
@@ -69,7 +71,7 @@ The home page (`#/home`) is the account hub:
 
 Tool settings are saved automatically: the fishing tool under `lgf-optimizer-state-v1`, the
 snowflake optimizer under `obelisk-snowflakes-v1`, the legendary fish tool under
-`obelisk-legendary-v1`, the goal tool under `obelisk-goal-v1`, the contract planner under
+`obelisk-legendary-v1`, the arch simulator under `obelisk-arch-v1`, the goal tool under `obelisk-goal-v1`, the contract planner under
 `obelisk-contracts-v1`, the bomb tool under `obelisk-bombs-v1`, the Max Damage tool under
 `obelisk-damage-v1`, the Best Floor tool under `obelisk-floors-v1`, and the Tracker's
 pinned/selected stats under `obelisk-tracker-prefs-v1`. The snapshot history itself lives in
@@ -688,6 +690,91 @@ export:
 - Banana Coffee's optional game-speed effect from the Cephalus idol is left inside the export's
   game speed; DPS is therefore approximate when that idol is active.
 
+## Arch Simulator (`#/arch`)
+
+Simulates one **Ascension 0** archaeology run and optimises your skill-point split. ExportStats
+records no archaeology progress (level, skills, upgrades, fragments), so everything is manual
+entry, like the Snowflake Optimizer. The model is an expected-value port of the community Rust
+optimizer ([ob_arch_optimizer](https://github.com/lightbeamsoup/ob_arch_optimizer)) and the
+wiki's Archaeology tables — not attack-by-attack simulation.
+
+- **Your build:** total skill points available (= arch level) and the five base skills
+  as currently allocated: Strength (cap 50), Agility (50), Perception (25), Intellect (25),
+  Luck (25). The panel warns about unspent or over-budget points.
+- **Lump bonuses:** everything beyond skill points — fragment/gem upgrades, cards, bundles,
+  Block Bonker — copied from the in-game Archaeology stats popup into flat/%/multiplier
+  fields (all default to neutral). No per-upgrade cost tables in v1. The section also accepts
+  a **screenshot of the stats popup** (file picker, drag-and-drop, or paste): Tesseract.js OCR
+  runs locally in the browser, popup totals are converted to lump bonuses by subtracting your
+  section 1 skills, and a review table lists every conversion plus ignored/unrecognised lines
+  before **Apply import** writes anything (Undo reverses it). Combined totals are absorbed
+  into one partner field (Damage into flat damage, Max Stamina into flat stamina, exp/fragment
+  × into %); armor penetration %, attack speed, instacharge and crosshair stats are not
+  imported. The popup's archaeology level also suggests the total skill points.
+- **Current run:** deepest stage (with fractional progress into the final stage), XP/run and
+  XP/sec, run time, derived damage/crit/armor-pen/mod stats, and fragments per run and per
+  second for Common–Mythic.
+- **Best allocation:** your objective plus **Find best allocation** spends every point from
+  scratch (greedy by simulated objective, then improving swaps) and compares the result with
+  your current build. **Apply recommended** loads it into the build; **Undo** reverses it.
+  Two objectives:
+  - **Deepest run** ranks by highest stage reached (then partial progress, fragments/sec, XP/sec).
+  - **Target fragment tier** ranks by that rarity's fragments **per second** (then deepest
+    stage), so fast low-stamina farming builds can win even when they go less deep. If the
+    tier never spawns or breaks in the run it stays at 0/sec and deepest stage breaks the tie,
+    with a warning in the results.
+- **Next point & swaps:** the value of +1 in each skill from your current build, plus the
+  best one-point swaps when every point is already spent.
+
+### Formulas
+
+- **Skills:** Strength +1 flat damage, +1% damage, +3% crit damage; Agility +5 max stamina,
+  +1% crit chance, +0.2% speed mod chance; Perception +4% fragment gain, +0.3% loot mod
+  chance, +2 armor penetration; Intellect +5% exp gain, +0.3% exp mod chance, +3% armor
+  penetration; Luck +2% crit chance, +0.2% all mod chances. Base damage 10, base stamina 100.
+  Two lump fields modify the skills themselves: the stage-42 upgrade raises every cap by 5
+  (Luck 30), and the four skill-buff upgrades (levels 0–5) raise per-level values — at buff 5,
+  Strength gives +2 flat damage and +1.5% damage per level, Agility +10 stamina and +0.30%
+  speed mod chance, Perception +7 armor penetration and +0.35% loot mod chance, Intellect
+  +10% exp gain and +0.35% exp mod chance. Set those lump fields before a screenshot import so
+  the conversion subtracts the right skill contributions.
+- **Damage:** base hit = flat damage × (1 + damage %). Crits are hierarchical: crit
+  ×1.5×(1+crit damage %), a landed super crit ×2×(1+super crit damage %), ultra
+  ×3×(1+ultra crit damage %) (bases read from a real stats popup: Super Crit Damage 2.80x
+  with the +40% upgrade maxed, Ultra Crit Damage 3x at no bonus). Effective armor =
+  `max(0, armor × (1 − pen %) − pen flat)`; every hit
+  deals at least 1 after armor. Expected damage per hit averages those outcomes.
+- **Blocks:** 24 per stage from the wiki spawn weights; boss floors (11, 17, 23, 25, 29, 31,
+  34, 35, 41, 44, 49, 98) have fixed mixes. Each rarity uses its highest unlocked tier at
+  that stage; hp/armor scale ×2 at stage 100 and ×4 at stage 150. Divine blocks are
+  Ascension 1 content and are excluded.
+- **Run:** a block takes hp / expected damage attacks (1 stamina each). Destroyed blocks
+  refund stamina mods in expectation (`blocks × chance × gain`, ignoring the max-stamina
+  cap) and pay exp/fragment mods in expectation. Attacks run at
+  `1 + speedModChance × (0.45 + speedModGain/100)` per second.
+- **Optimizer:** `score` is the lexicographic objective key above; each greedy step picks
+  the +1 whose full simulated run is best, then improving single-point swaps are applied
+  (bounded). A heuristic, not a proof of the global optimum.
+
+### Caveats
+
+- Abilities (Enrage / Flurry / Quake), crosshairs and block cards are not simulated; fold
+  their average effect into the lump bonuses. Hits-to-kill uses expected damage without
+  per-block rounding, so early short runs can differ from in-game results.
+- Screenshot OCR needs an internet connection the first time (Tesseract.js loads from a CDN;
+  the image itself is processed locally and never uploaded). The pixel font's `4` is often
+  read as `&` (e.g. Crit Damage `4.00x`); those digits are recovered as `4` and flagged in
+  the review table to verify. Accuracy otherwise depends on the
+  screenshot — use a full-resolution crop of the popup, and always review the conversions:
+  they assume section 1 skills match the allocation in the screenshot, and a negative lump
+  bonus is flagged as a likely mismatch. Absorbed splits (Damage, Max Stamina, exp/fragment
+  ×) replay the screenshot totals exactly at those skills; reallocating points from there
+  assumes that split.
+- Ascension 1/2 (Divinity, Corruption skills, Divine fragments/blocks, ascension cost
+  multipliers) are out of scope for v1.
+- Saved in `obelisk-arch-v1`; the home-page **Reset** clears it. The card/nav badge stays
+  "Manual entry" because the tool never reads the account.
+
 ## Tracker (`#/tracker`)
 
 The Tracker turns the shared account import into a progress history. Every successful paste or
@@ -770,7 +857,7 @@ can add it back.
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Home page + fishing, snowflake, legendary, bomb, goal, contract, Max Damage, Best Floor, and Tracker tool shells |
+| `index.html` | Home page + fishing, snowflake, legendary, bomb, goal, contract, Max Damage, Best Floor, Arch Simulator, and Tracker tool shells |
 | `styles.css` | Styling |
 | `model.js` | The ported fishing model (`window.FishModel`) |
 | `legendarydata.js` | Legendary fish power, catch chance, legendary steps, tick rate, and distribution maths (`window.LegendaryData`) |
@@ -792,6 +879,8 @@ can add it back.
 | `floortables.js` | Generated ore / vein / floor-modifier tables (`window.FloorTables`) |
 | `floordata.js` | Best Floor maths ported from the sheet (`window.FloorData`) |
 | `floors.js` | Best Floor to Farm UI (`window.FloorTool`) |
+| `archdata.js` | Archaeology Ascension 0 run model + skill-point optimizer (`window.ArchData`) |
+| `arch.js` | Arch Simulator UI (`window.ArchTool`) |
 | `img/veins/` | The 21 vein pictures from the sheet |
 | `tools/extract_floor_sheet.py` | Dev script: sheet .xlsx -> tables, fixtures, images |
 | `trackerdata.js` | Export timestamps, snapshots, metric catalogue, chart maths, and IndexedDB/local history (`window.TrackerData`) |
@@ -809,6 +898,7 @@ can add it back.
 | `test/validate_snowflakes.js` | Snowflake costs, generation/EV maths, ranking, plans, corruption caps, and page wiring |
 | `test/validate_damage.js` | Max damage item factors, crit tiers, contract maxing, sample export, and page wiring |
 | `test/validate_floors.js` | Best Floor maths vs the sheet's cached values (default and loaded), manual mode, import, and page wiring |
+| `test/validate_arch.js` | Arch derived stats, run model, optimizer objectives, lump bonuses, and page wiring |
 | `test/validate_tracker.js` | Tracker timestamps, snapshot merging, chart series, and storage |
 | `test/ui_smoke.js` | Headless UI wiring smoke test (all tools) |
 
@@ -826,6 +916,7 @@ node test/validate_snowflakes.js
 node test/validate_damage.js
 node test/validate_floors.js
 node test/validate_tracker.js
+node test/validate_arch.js
 node test/ui_smoke.js
 ```
 

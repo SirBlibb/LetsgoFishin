@@ -265,8 +265,8 @@
     var staminaModGain = BASE_STAMINA_MOD_GAIN + L.staminaModGainBonus;
     var speedModGain = BASE_SPEED_MOD_GAIN + L.speedModGainBonus;
 
-    var speedProcBonus = (speedModChancePct / 100) * (0.45 + speedModGain / 100);
-    var attackRate = Math.max(0.1, 1 + speedProcBonus);
+    // Base attack rate; speed-mod attacks run at x2 (see simulateRun).
+    var attackRate = 1;
 
     var pc = clamp01(critChancePct / 100);
     var ps = clamp01(superCritChancePct / 100);
@@ -301,7 +301,8 @@
       attackRate: attackRate,
       lootModEV: 1 + clamp01(lootModChancePct / 100) * (lootModAvg - 1),
       expModEV: 1 + clamp01(expModChancePct / 100) * (expModAvg - 1),
-      staminaModP: clamp01(staminaModChancePct / 100)
+      staminaModP: clamp01(staminaModChancePct / 100),
+      speedModP: clamp01(speedModChancePct / 100)
     };
   }
 
@@ -341,7 +342,7 @@
     return out;
   }
 
-  var EXACT_HITS_LIMIT = 30;
+  var EXACT_HITS_LIMIT = 12;
 
   /*
    * Expected number of attacks to destroy one block of `hp`. Damage is
@@ -431,6 +432,11 @@
     stageCap = clamp(stageCap, 1, 500);
 
     var pool = stats.maxStamina;
+    // Banked speed-mod attacks: each Speed Mod on a destroyed block adds
+    // `speedModGain` attacks at x2 attack speed. They stack (no cap).
+    // While stamina lasts every attack still costs 1 stamina; once it
+    // runs out, the remaining bank keeps the run going for free.
+    var bank = 0, speedAttacks = 0;
     var fragmentsPerRun = {}, totalAttacks = 0, blocksDestroyed = 0;
     FRAGMENT_RARITIES.forEach(function (r) { fragmentsPerRun[r] = 0; });
     var xpPerRun = 0;
@@ -465,10 +471,50 @@
         }
       });
       var refund = stageBlocks * stats.staminaModP * stats.staminaModGain;
-      var netCost = stageAttacks - refund;
+      var speedGain = stageBlocks * stats.speedModP * stats.speedModGain;
+      var frac = 1;
+      if (pool > 0) {
+        // Stamina phase: every attack costs stamina. Attacks made while
+        // speed-mod attacks are banked also drain the bank (x2 speed).
+        var net = stageAttacks - refund;
+        var inSpeed = Math.min(bank + speedGain, stageAttacks);
+        if (net <= pool) {
+          pool = Math.min(stats.maxStamina, pool - net);
+          bank = bank + speedGain - inSpeed;
+          speedAttacks += inSpeed;
+        } else {
+          // Stamina runs out part-way: the bank keeps the run going.
+          var f = net > 0 ? pool / net : 1;
+          var inSpeedF = Math.min(bank + speedGain * f, stageAttacks * f);
+          bank = bank + speedGain * f - inSpeedF;
+          speedAttacks += inSpeedF;
+          pool = 0;
+          var restNet = (stageAttacks - refund - speedGain) * (1 - f);
+          if (restNet <= bank) {
+            bank -= Math.max(0, restNet);
+            speedAttacks += stageAttacks * (1 - f);
+          } else {
+            var g = restNet > 0 ? bank / restNet : 0;
+            speedAttacks += stageAttacks * (1 - f) * g;
+            frac = f + (1 - f) * g;
+            bank = 0;
+          }
+        }
+      } else {
+        // Bank-only phase: speed-mod attacks (no stamina) until the bank
+        // is empty; stamina mods picked up on the way are used at once.
+        var netB = stageAttacks - speedGain - refund;
+        if (netB <= bank) {
+          bank -= Math.max(0, netB);
+          speedAttacks += stageAttacks;
+        } else {
+          frac = netB > 0 ? bank / netB : 0;
+          speedAttacks += stageAttacks * frac;
+          bank = 0;
+        }
+      }
 
-      if (netCost <= pool) {
-        pool = Math.min(stats.maxStamina, pool - netCost);
+      if (frac >= 1) {
         totalAttacks += stageAttacks;
         blocksDestroyed += stageBlocks;
         xpPerRun += stageXp;
@@ -477,19 +523,19 @@
         deepestStage = stage;
         if (stage === stageCap) endedAtCap = true;
       } else {
-        var frac = netCost > 0 ? clamp01(pool / netCost) : 0;
+        frac = clamp01(frac);
         partialFraction = frac;
         totalAttacks += stageAttacks * frac;
         blocksDestroyed += stageBlocks * frac;
         xpPerRun += stageXp * frac;
         Object.keys(stageFrags).forEach(function (r) { fragmentsPerRun[r] += stageFrags[r] * frac; });
         if (frac > 0) deepestStage = stage;
-        pool = 0;
         break;
       }
     }
 
-    var runTimeSeconds = stats.attackRate > 0 ? totalAttacks / stats.attackRate : 0;
+    // Normal attacks at the base rate (1/s), speed-mod attacks at x2.
+    var runTimeSeconds = (totalAttacks - speedAttacks) + speedAttacks / 2;
     var fragmentsPerSecond = {};
     FRAGMENT_RARITIES.forEach(function (r) {
       fragmentsPerSecond[r] = runTimeSeconds > 0 ? fragmentsPerRun[r] / runTimeSeconds : 0;
@@ -517,7 +563,8 @@
       blocksDestroyed: blocksDestroyed,
       totalAttacks: totalAttacks,
       runTimeSeconds: runTimeSeconds,
-      attacksPerSecond: stats.attackRate
+      speedAttacks: speedAttacks,
+      attacksPerSecond: runTimeSeconds > 0 ? totalAttacks / runTimeSeconds : 1
     };
   }
 

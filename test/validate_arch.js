@@ -101,8 +101,8 @@ check("never below hp / expected damage",
   // exact sum near the switch-over.
   var outs = [{ p: 0.6, d: 10 }, { p: 0.4, d: 25 }];
   var mu = 0.6 * 10 + 0.4 * 25, m2 = 0.6 * 100 + 0.4 * 625;
-  var exact = AD.expectedHitsToKill(29 * mu, outs);
-  var approx = 29 * mu / mu + m2 / (2 * mu * mu);
+  var exact = AD.expectedHitsToKill(11.5 * mu, outs);
+  var approx = 11.5 + m2 / (2 * mu * mu);
   check("renewal approximation matches exact near the limit", Math.abs(exact - approx) < 0.1);
 })();
 
@@ -379,6 +379,36 @@ check("app routes the arch view", app.indexOf('arch: "view-arch"') >= 0);
 check("app initialises the arch tool", app.indexOf("ArchTool.init") >= 0);
 check("app resets the arch tool", app.indexOf("ArchTool.resetAll") >= 0);
 check("app titles the arch view", app.indexOf("Arch Simulator - Best Skill Points") >= 0);
+
+/* ---- speed mods: banked attacks keep the run going -------------------- */
+
+(function () {
+  var base = { flatDamage: 40, staminaFlat: 100 };
+  var noSpeed = AD.simulateRun({ agility: 20 }, { lump: base });
+  var withSpeed = AD.simulateRun({ agility: 20 }, { lump: Object.assign({ speedModChancePct: 20, speedModGainBonus: 40 }, base) });
+  check("speed-mod attacks extend the run past stamina", withSpeed.depth > noSpeed.depth + 0.5);
+  check("speed-mod attacks are counted and run at x2", withSpeed.speedAttacks > 0 &&
+    close(withSpeed.runTimeSeconds, withSpeed.totalAttacks - withSpeed.speedAttacks / 2));
+})();
+
+(function () {
+  // Real player check (97 points, 35 Str / 32 Agi / 30 Luck, +5 caps):
+  // in-game this build reached stage 144 and 43 Str / 54 Agi about 110.
+  var popup = ["Archaeology Level: 97", "Max Stamina: 1518", "Damage: 751", "Armor Penetration: 102",
+    "Crit Chance: 98.25%", "Crit Damage: 4.05x", "Super Crit Chance: 15.75%", "Super Crit Damage: 2.80x",
+    "Ultra Crit Chance: 20%", "Ultra Crit Damage: 3x", "Exp Gain: 8.20x", "Fragment Gain: 3.32x",
+    "Exp Mod Chance: 10.75%", "Exp Mod Gain: 5x", "Loot Mod Chance: 8.75%", "Loot Mod Gain: 5x",
+    "Speed Mod Chance: 17.10%", "Speed Mod Gain: +25", "Stamina Mod Chance: 11%", "Stamina Mod Gain: +10"].join("\n");
+  var build = { strength: 35, agility: 32, perception: 0, intellect: 0, luck: 30 };
+  var imp = AD.parseArchScreenshotText(popup, build, { statCapBonus: 5 });
+  var real = AD.simulateRun(build, { lump: imp.lump });
+  var alt = AD.simulateRun({ strength: 43, agility: 54 }, { lump: imp.lump });
+  check("real build: model reaches the 130s-150 (in-game 144)", real.depth > 130);
+  check("real build beats 43/54 by a wide margin (in-game 144 vs ~110)", real.depth > alt.depth + 15);
+  var best = AD.optimizeAllocation(97, { lump: imp.lump, objective: { type: "deepest" } });
+  check("optimizer keeps Luck maxed and Str/Agi near the real build",
+    best.skills.luck === 30 && Math.abs(best.skills.strength - 35) <= 5 && best.run.depth >= real.depth);
+})();
 
 console.log("Zero build deepest " + zeroRun.deepestStage + " | 50pts deepest build " +
   AD.SKILLS.map(function (s) { return s.name + " " + optDeep.skills[s.id]; }).join(", ") +

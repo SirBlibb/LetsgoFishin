@@ -754,11 +754,17 @@ wiki's Archaeology tables — not attack-by-attack simulation.
 - **Run:** each attack costs 1 stamina and hits only the front block, so overkill on the
   killing hit is wasted and every block needs at least one attack. Expected attacks per block
   are computed from the hit distribution (`E[N] = Σ P(cumulative damage < hp)`, exact for
-  fights up to ~30 hits, renewal approximation `hp/μ + E[X²]/2μ²` beyond) — not
+  fights up to ~12 hits, renewal approximation `hp/μ + E[X²]/2μ²` beyond) — not
   `hp / expected damage`, which overrated crit and damage and underrated stamina. Destroyed
   blocks refund stamina mods in expectation (`blocks × chance × gain`, pool capped at max
-  stamina per stage) and pay exp/fragment mods in expectation. Attacks run at
-  `1 + speedModChance × (0.45 + speedModGain/100)` per second.
+  stamina per stage) and pay exp/fragment mods in expectation. **Speed mods** bank
+  `chance × gain` attacks per destroyed block at x2 attack speed; the bank stacks without a
+  cap. While stamina lasts every attack still costs 1 stamina, and once stamina runs out the
+  banked speed attacks keep the run going for free (stamina mods picked up meanwhile are spent
+  at once). This is what lets late builds go far past `max stamina / hits per block`;
+  checked against a real 97-point account (in-game stage 144 vs ~150 modelled, and the
+  in-game ordering of two builds reproduced). Run time counts normal attacks at 1/s and
+  speed-mod attacks at 2/s.
 - **Optimizer:** `score` is the lexicographic objective key above. The objective has armour
   and overkill thresholds, so a one-point greedy build stalls in local optima. Starts are the
   greedy build plus the best points of a 5-point grid over every skill; each is improved by

@@ -301,7 +301,7 @@
     bar.appendChild(el("div", "stat", "XP/run: " + fmt(run.xpPerRun) + " (" + fmt(run.xpPerSecond) + "/s)"));
     bar.appendChild(el("div", "stat", "Run time: " + fmtTime(run.runTimeSeconds)));
     bar.appendChild(el("div", "stat", "Blocks destroyed: " + fmtInt(run.blocksDestroyed)));
-    bar.appendChild(el("div", "stat", "Attacks: " + fmtInt(run.totalAttacks) + " at " + fmt(st.attackRate) + "/s"));
+    bar.appendChild(el("div", "stat", "Attacks: " + fmtInt(run.totalAttacks) + " (" + fmtInt(run.speedAttacks) + " free from speed mods), avg " + fmt(run.attacksPerSecond) + "/s"));
     nodes.summary.appendChild(bar);
 
     var table = el("table", "results-table");

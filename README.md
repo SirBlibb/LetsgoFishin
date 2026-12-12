@@ -715,10 +715,11 @@ wiki's Archaeology tables — not attack-by-attack simulation.
   XP/sec, run time, derived damage/crit/armor-pen/mod stats, and fragments per run and per
   second for Common–Mythic.
 - **Best allocation:** your objective plus **Find best allocation** spends every point from
-  scratch (greedy by simulated objective, then improving swaps) and compares the result with
+  scratch (coarse grid search plus the greedy build, then multi-point swaps) and compares the result with
   your current build. **Apply recommended** loads it into the build; **Undo** reverses it.
   Two objectives:
-  - **Deepest run** ranks by highest stage reached (then partial progress, fragments/sec, XP/sec).
+  - **Deepest run** ranks by progress = stages cleared + fraction of the final stage (then
+    fragments/sec, XP/sec).
   - **Target fragment tier** ranks by that rarity's fragments **per second** (then deepest
     stage), so fast low-stamina farming builds can win even when they go less deep. If the
     tier never spawns or breaks in the run it stays at 0/sec and deepest stage breaks the tie,
@@ -748,19 +749,25 @@ wiki's Archaeology tables — not attack-by-attack simulation.
   34, 35, 41, 44, 49, 98) have fixed mixes. Each rarity uses its highest unlocked tier at
   that stage; hp/armor scale ×2 at stage 100 and ×4 at stage 150. Divine blocks are
   Ascension 1 content and are excluded.
-- **Run:** a block takes hp / expected damage attacks (1 stamina each). Destroyed blocks
-  refund stamina mods in expectation (`blocks × chance × gain`, ignoring the max-stamina
-  cap) and pay exp/fragment mods in expectation. Attacks run at
+- **Run:** each attack costs 1 stamina and hits only the front block, so overkill on the
+  killing hit is wasted and every block needs at least one attack. Expected attacks per block
+  are computed from the hit distribution (`E[N] = Σ P(cumulative damage < hp)`, exact for
+  fights up to ~30 hits, renewal approximation `hp/μ + E[X²]/2μ²` beyond) — not
+  `hp / expected damage`, which overrated crit and damage and underrated stamina. Destroyed
+  blocks refund stamina mods in expectation (`blocks × chance × gain`, pool capped at max
+  stamina per stage) and pay exp/fragment mods in expectation. Attacks run at
   `1 + speedModChance × (0.45 + speedModGain/100)` per second.
-- **Optimizer:** `score` is the lexicographic objective key above; each greedy step picks
-  the +1 whose full simulated run is best, then improving single-point swaps are applied
-  (bounded). A heuristic, not a proof of the global optimum.
+- **Optimizer:** `score` is the lexicographic objective key above. The objective has armour
+  and overkill thresholds, so a one-point greedy build stalls in local optima. Starts are the
+  greedy build plus the best points of a 5-point grid over every skill; each is improved by
+  steepest-ascent swaps of 5, 2 and 1 points. Matches an exhaustive search on tested builds,
+  but still a heuristic, not a proof.
 
 ### Caveats
 
 - Abilities (Enrage / Flurry / Quake), crosshairs and block cards are not simulated; fold
-  their average effect into the lump bonuses. Hits-to-kill uses expected damage without
-  per-block rounding, so early short runs can differ from in-game results.
+  their average effect into the lump bonuses. Results are expected values; a single in-game
+  run varies around them (checked against an attack-by-attack simulation: within ~1%).
 - Screenshot OCR needs an internet connection the first time (Tesseract.js loads from a CDN;
   the image itself is processed locally and never uploaded). The pixel font's `4` is often
   read as `&` (e.g. Crit Damage `4.00x`); those digits are recovered as `4` and flagged in

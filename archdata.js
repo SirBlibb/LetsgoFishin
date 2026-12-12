@@ -322,6 +322,66 @@
       + pc * ps * pu * hit(stats.critMult * stats.superMult * stats.ultraMult);
   }
 
+  // The distinct per-hit outcomes against a block: [{ p, d }] with every
+  // d >= 1 after armour (non-crit, crit, super, ultra; zero-p dropped).
+  function hitOutcomes(stats, armor) {
+    var eff = effectiveArmor(stats, armor);
+    var base = stats.baseHit;
+    var pc = stats.pCrit, ps = stats.pSuper, pu = stats.pUltra;
+    var raw = [
+      [1 - pc, 1],
+      [pc * (1 - ps), stats.critMult],
+      [pc * ps * (1 - pu), stats.critMult * stats.superMult],
+      [pc * ps * pu, stats.critMult * stats.superMult * stats.ultraMult]
+    ];
+    var out = [];
+    raw.forEach(function (r) {
+      if (r[0] > 1e-12) out.push({ p: r[0], d: Math.max(1, base * r[1] - eff) });
+    });
+    return out;
+  }
+
+  var EXACT_HITS_LIMIT = 30;
+
+  /*
+   * Expected number of attacks to destroy one block of `hp`. Damage is
+   * applied to the front block only, so overkill on the killing hit is
+   * wasted and every block needs at least one attack: this is NOT
+   * hp / expected damage. Short fights (where crit overkill matters
+   * most) are computed exactly as E[N] = sum_n P(S_n < hp) over the
+   * distribution of cumulative damage; long fights use the renewal
+   * approximation hp/mu + E[X^2]/(2 mu^2), the mean overshoot.
+   */
+  function expectedHitsToKill(hp, outcomes) {
+    if (!(hp > 0)) return 0;
+    var mu = 0, m2 = 0;
+    outcomes.forEach(function (o) { mu += o.p * o.d; m2 += o.p * o.d * o.d; });
+    if (outcomes.length === 1) return Math.ceil(hp / outcomes[0].d - 1e-9);
+    if (hp / mu > EXACT_HITS_LIMIT) return hp / mu + m2 / (2 * mu * mu);
+    var dist = new Map();
+    dist.set(0, 1);
+    var expected = 0;
+    for (var n = 0; n < 4 * EXACT_HITS_LIMIT && dist.size; n++) {
+      var alive = 0;
+      dist.forEach(function (p) { alive += p; });
+      expected += alive;
+      if (alive < 1e-10) break;
+      var next = new Map();
+      dist.forEach(function (p, s) {
+        outcomes.forEach(function (o) {
+          var s2 = s + o.d;
+          if (s2 >= hp) return;
+          var q = p * o.p;
+          if (q < 1e-13) return;
+          var k = Math.round(s2 * 1e6) / 1e6;
+          next.set(k, (next.get(k) || 0) + q);
+        });
+      });
+      dist = next;
+    }
+    return expected;
+  }
+
   function blockForStage(rarity, stage) {
     var best = null;
     BLOCK_TIERS.forEach(function (b) {
@@ -379,14 +439,23 @@
     var partialFraction = 0;
     var endedAtCap = false;
 
+    // Hits-to-kill depends only on (hp, armour) for fixed stats.
+    var hitsCache = {};
+    function hitsFor(scaled) {
+      var key = scaled.hp + "|" + scaled.armor;
+      if (!(key in hitsCache)) {
+        hitsCache[key] = expectedHitsToKill(scaled.hp, hitOutcomes(stats, scaled.armor));
+      }
+      return hitsCache[key];
+    }
+
     for (var stage = 1; stage <= stageCap; stage++) {
       var layout = stageLayout(stage);
       var stageAttacks = 0, stageBlocks = 0, stageXp = 0, stageFrags = {};
       layout.forEach(function (entry) {
         var block = blockForStage(entry.rarity, stage);
         var scaled = scaledBlock(block, stage);
-        var dmg = expectedDamagePerHit(stats, scaled.armor);
-        var hits = scaled.hp / dmg;
+        var hits = hitsFor(scaled);
         stageAttacks += entry.count * hits;
         stageBlocks += entry.count;
         stageXp += entry.count * block.xp * stats.expMult * stats.expModEV;
@@ -399,7 +468,7 @@
       var netCost = stageAttacks - refund;
 
       if (netCost <= pool) {
-        pool -= Math.max(0, netCost);
+        pool = Math.min(stats.maxStamina, pool - netCost);
         totalAttacks += stageAttacks;
         blocksDestroyed += stageBlocks;
         xpPerRun += stageXp;
@@ -435,6 +504,10 @@
       deepestStage: deepestStage,
       stagesCleared: stagesCleared,
       partialFraction: partialFraction,
+      // Continuous progress: full stages cleared plus the fraction of the
+      // stage the run died in (so a full clear of stage N beats dying at
+      // 90% of stage N, which [deepestStage, partialFraction] did not).
+      depth: stagesCleared + partialFraction,
       endedAtCap: endedAtCap,
       xpPerRun: xpPerRun,
       xpPerSecond: runTimeSeconds > 0 ? xpPerRun / runTimeSeconds : 0,
@@ -467,18 +540,16 @@
   function objectiveKey(run, objective) {
     var o = normalizeObjective(objective);
     if (o.type === "fragments") {
-      return [run.fragmentsPerSecond[o.rarity] || 0, run.deepestStage,
-              run.partialFraction, run.xpPerSecond];
+      return [run.fragmentsPerSecond[o.rarity] || 0, run.depth, run.xpPerSecond];
     }
-    return [run.deepestStage, run.partialFraction,
-            run.totalFragmentsPerSecond, run.xpPerSecond];
+    return [run.depth, run.totalFragmentsPerSecond, run.xpPerSecond];
   }
 
   function primaryValue(run, objective) {
     var o = normalizeObjective(objective);
     return o.type === "fragments"
       ? (run.fragmentsPerSecond[o.rarity] || 0)
-      : run.deepestStage;
+      : run.depth;
   }
 
   function compareKeys(a, b) {
@@ -576,10 +647,16 @@
   }
 
   /*
-   * Greedy allocation of `totalPoints` from `startSkills` (default all
-   * zero), plus improving single-point swaps afterwards. A heuristic,
-   * not a proof of the global optimum; every step is scored by actually
-   * simulating the full run.
+   * Best allocation of exactly `totalPoints` (capped at the sum of the
+   * skill caps). The objective is not concave in the skills (armour and
+   * overkill thresholds), so a one-point greedy build stalls in local
+   * optima. Search instead:
+   *   1. starts: the greedy +1 build (from `startSkills`, default zero)
+   *      and the best few points of a coarse grid over every skill;
+   *   2. from each start, steepest-ascent hill climbing over swaps of
+   *      5, 2 and 1 points between any two skills.
+   * Every candidate is scored by simulating the full run. Still a
+   * heuristic, but it matches an exhaustive search on tested builds.
    */
   function optimizeAllocation(totalPoints, opts) {
     opts = opts || {};
@@ -587,13 +664,25 @@
     var lump = opts.lump, stageCap = opts.stageCap;
     var L = normalizeLump(lump);
     var total = isNum(totalPoints) ? Math.max(0, Math.floor(totalPoints)) : 0;
-    var maxSpendable = SKILLS.reduce(function (a, s) { return a + capFor(s, L); }, 0);
+    var caps = SKILLS.map(function (s) { return capFor(s, L); });
+    var maxSpendable = caps.reduce(function (a, c) { return a + c; }, 0);
     total = Math.min(total, maxSpendable);
 
+    var memo = {};
+    function score(sk) {
+      var id = SKILLS.map(function (s) { return sk[s.id]; }).join(",");
+      if (!memo[id]) {
+        var run = simulateRun(sk, runOpts(lump, stageCap));
+        memo[id] = { skills: sk, run: run, key: objectiveKey(run, objective) };
+      }
+      return memo[id];
+    }
+    function better(a, b) { return !b || compareKeys(a.key, b.key) > 0; }
+
+    // 1a. Greedy +1 build.
     var skills = normalizeSkills(opts.startSkills, L);
     if (pointsSpent(skills, L) > total) skills = normalizeSkills(null, L);
     var guard = 0;
-
     while (pointsSpent(skills, L) < total && guard < 1000) {
       guard++;
       var best = null;
@@ -601,38 +690,80 @@
         if (skills[s.id] >= capFor(s, L)) return;
         var cand = cloneSkills(skills, L);
         cand[s.id] += 1;
-        var run = simulateRun(cand, runOpts(lump, stageCap));
-        var key = objectiveKey(run, objective);
-        if (!best || compareKeys(key, best.key) > 0) best = { id: s.id, key: key, run: run };
+        var c = score(cand);
+        if (better(c, best)) best = { id: s.id, key: c.key };
       });
       if (!best) break;
       skills[best.id] += 1;
     }
+    var starts = [score(skills)];
 
-    // Improving swaps (bounded, so this always terminates quickly).
-    for (var iter = 0; iter < 60; iter++) {
-      var cur = simulateRun(skills, runOpts(lump, stageCap));
-      var curKey = objectiveKey(cur, objective);
-      var improved = false;
-      outer:
-      for (var f = 0; f < SKILLS.length; f++) {
-        for (var t = 0; t < SKILLS.length; t++) {
-          if (f === t) continue;
-          var from = SKILLS[f], to = SKILLS[t];
-          if (skills[from.id] <= 0 || skills[to.id] >= capFor(to, L)) continue;
-          var cand2 = cloneSkills(skills, L);
-          cand2[from.id] -= 1;
-          cand2[to.id] += 1;
-          var run2 = simulateRun(cand2, runOpts(lump, stageCap));
-          if (compareKeys(objectiveKey(run2, objective), curKey) > 0) {
-            skills = cand2;
-            improved = true;
-            break outer;
+    // 1b. Coarse grid: skills 1..4 on a step grid (cap included), the
+    // first skill takes the remainder; keep the best few as starts.
+    var GRID_KEEP = 3;
+    var grid = [];
+    var step = 5;
+    function levels(cap) {
+      var out = [];
+      for (var v = 0; v < cap; v += step) out.push(v);
+      out.push(cap);
+      return out;
+    }
+    var lv = caps.map(levels);
+    var cur = new Array(SKILLS.length);
+    (function walk(i, used) {
+      if (used > total) return;
+      if (i === SKILLS.length) {
+        var rest = total - used;
+        if (rest < 0 || rest > caps[0]) return;
+        var sk = {};
+        sk[SKILLS[0].id] = rest;
+        for (var j = 1; j < SKILLS.length; j++) sk[SKILLS[j].id] = cur[j];
+        var c = score(sk);
+        grid.push(c);
+        grid.sort(function (a, b) { return compareKeys(b.key, a.key); });
+        if (grid.length > GRID_KEEP) grid.length = GRID_KEEP;
+        return;
+      }
+      for (var k = 0; k < lv[i].length; k++) {
+        cur[i] = lv[i][k];
+        walk(i + 1, used + lv[i][k]);
+      }
+    })(1, 0);
+    starts = starts.concat(grid);
+
+    // 2. Steepest-ascent hill climbing over multi-point swaps.
+    function climb(start) {
+      var at = start;
+      for (var iter = 0; iter < 500; iter++) {
+        var bestN = null;
+        var sizes = [5, 2, 1];
+        for (var z = 0; z < sizes.length && !bestN; z++) {
+          var d = sizes[z];
+          for (var f = 0; f < SKILLS.length; f++) {
+            for (var t = 0; t < SKILLS.length; t++) {
+              if (f === t) continue;
+              var from = SKILLS[f].id, to = SKILLS[t].id;
+              if (at.skills[from] < d || at.skills[to] + d > caps[t]) continue;
+              var cand = cloneSkills(at.skills, L);
+              cand[from] -= d;
+              cand[to] += d;
+              var c = score(cand);
+              if (compareKeys(c.key, at.key) > 0 && better(c, bestN)) bestN = c;
+            }
           }
         }
+        if (!bestN) break;
+        at = bestN;
       }
-      if (!improved) break;
+      return at;
     }
+    var winner = null;
+    starts.forEach(function (st) {
+      var r = climb(st);
+      if (better(r, winner)) winner = r;
+    });
+    skills = cloneSkills(winner.skills, L);
 
     var finalRun = simulateRun(skills, runOpts(lump, stageCap));
     return {
@@ -1000,6 +1131,8 @@
     deriveStats: deriveStats,
     effectiveArmor: effectiveArmor,
     expectedDamagePerHit: expectedDamagePerHit,
+    hitOutcomes: hitOutcomes,
+    expectedHitsToKill: expectedHitsToKill,
     blockForStage: blockForStage, scaledBlock: scaledBlock,
     stageLayout: stageLayout,
     simulateRun: simulateRun,

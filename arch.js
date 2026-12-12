@@ -42,6 +42,11 @@
     return e;
   }
 
+  // Continuous progress: stages cleared + fraction of the final stage.
+  function depthText(run) {
+    return run && isFinite(run.depth) ? run.depth.toFixed(2) : "-";
+  }
+
   function scrollWrap(table) {
     var w = el("div", "table-scroll");
     w.appendChild(table);
@@ -373,7 +378,7 @@
     if (!lastPlan) {
       nodes.plan.appendChild(el("p", "hint",
         "Pick an objective above, then press Find best allocation. It spends all " +
-        state.totalPoints + " skill points from scratch (greedy, then improving swaps) " +
+        state.totalPoints + " skill points from scratch (grid search, then multi-point swaps) " +
         "and compares the result with your current build."));
       return;
     }
@@ -381,7 +386,7 @@
     var obj = lastPlan.objective;
     var bar = el("div", "summary");
     bar.appendChild(el("div", "stat", "Objective: " + objectiveLabel(obj)));
-    bar.appendChild(el("div", "stat", "Deepest: " + currentRun.deepestStage + " -> " + lastPlan.run.deepestStage));
+    bar.appendChild(el("div", "stat", "Deepest: " + depthText(currentRun) + " -> " + depthText(lastPlan.run)));
     if (obj.type === "fragments") {
       bar.appendChild(el("div", "stat", obj.rarity + " fragments/s: " +
         fmt(currentRun.fragmentsPerSecond[obj.rarity]) + " -> " + fmt(lastPlan.run.fragmentsPerSecond[obj.rarity])));
@@ -407,6 +412,7 @@
     var tbody = el("tbody");
     [
       ["Deepest stage", String(currentRun.deepestStage), String(lastPlan.run.deepestStage)],
+      ["Progress (stages)", depthText(currentRun), depthText(lastPlan.run)],
       ["Stages cleared", String(currentRun.stagesCleared), String(lastPlan.run.stagesCleared)],
       ["XP / run", fmt(currentRun.xpPerRun), fmt(lastPlan.run.xpPerRun)],
       ["XP / second", fmt(currentRun.xpPerSecond), fmt(lastPlan.run.xpPerSecond)],
@@ -467,13 +473,13 @@
       } else {
         var targetAfter = obj.type === "fragments"
           ? fmt(row.run.fragmentsPerSecond[obj.rarity]) + "/s"
-          : String(row.run.deepestStage);
+          : depthText(row.run);
         tr.appendChild(el("td", "num", String(row.run.deepestStage)));
         tr.appendChild(el("td", "num", targetAfter));
         var d = row.delta;
         var dText = obj.type === "fragments"
           ? (d > 0 ? "+" + fmt(d) : fmt(d))
-          : (d > 0 ? "+" + d : String(d));
+          : (d > 0 ? "+" + d.toFixed(2) : d.toFixed(2));
         tr.appendChild(el("td", "num", dText));
       }
       var buyCell = el("td", "buy");
@@ -520,10 +526,10 @@
           tr2.appendChild(el("td", "num", String(row.run.deepestStage)));
           tr2.appendChild(el("td", "num", obj.type === "fragments"
             ? fmt(row.run.fragmentsPerSecond[obj.rarity]) + "/s"
-            : String(row.run.deepestStage)));
+            : depthText(row.run)));
           var d2 = obj.type === "fragments"
             ? (row.delta > 0 ? "+" + fmt(row.delta) : fmt(row.delta))
-            : (row.delta > 0 ? "+" + row.delta : String(row.delta));
+            : (row.delta > 0 ? "+" + row.delta.toFixed(2) : row.delta.toFixed(2));
           tr2.appendChild(el("td", "num", d2));
           tr2.appendChild(el("td", "note", row.better ? "" : "No improvement"));
           tb2.appendChild(tr2);
@@ -578,7 +584,7 @@
   function applyPlan() {
     if (!lastPlan) return;
     pushUndo("Applied recommended allocation");
-    state.skills = AD.cloneSkills(lastPlan.skills);
+    state.skills = AD.cloneSkills(lastPlan.skills, state.lump);
     lastChange = "Applied the recommended allocation (" + skillLine(state.skills) + ")";
     lastPlan = null;
     syncInputs();

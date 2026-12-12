@@ -700,7 +700,9 @@ wiki's Archaeology tables — not attack-by-attack simulation.
 
 - **Your build:** total skill points available (= arch level) and the five base skills
   as currently allocated: Strength (cap 50), Agility (50), Perception (25), Intellect (25),
-  Luck (25). The panel warns about unspent or over-budget points.
+  Luck (25). A tick box for the stage-42 **All stat caps +5** upgrade raises those caps
+  (55/55/30/30/30); unticking lowers any skill above its base cap. The panel warns about
+  unspent or over-budget points.
 - **Lump bonuses:** everything beyond skill points — fragment/gem upgrades, cards, bundles,
   Block Bonker — copied from the in-game Archaeology stats popup into flat/%/multiplier
   fields (all default to neutral). No per-upgrade cost tables in v1. The section also accepts
@@ -733,8 +735,8 @@ wiki's Archaeology tables — not attack-by-attack simulation.
   +1% crit chance, +0.2% speed mod chance; Perception +4% fragment gain, +0.3% loot mod
   chance, +2 armor penetration; Intellect +5% exp gain, +0.3% exp mod chance, +3% armor
   penetration; Luck +2% crit chance, +0.2% all mod chances. Base damage 10, base stamina 100.
-  Two lump fields modify the skills themselves: the stage-42 upgrade raises every cap by 5
-  (Luck 30), and the four skill-buff upgrades (levels 0–5) raise per-level values — at buff 5,
+  The stage-42 upgrade (the section 1 tick box) raises every cap by 5 (Luck 30), and the
+  four skill-buff lump fields (levels 0–5) raise per-level values — at buff 5,
   Strength gives +2 flat damage and +1.5% damage per level, Agility +10 stamina and +0.30%
   speed mod chance, Perception +7 armor penetration and +0.35% loot mod chance, Intellect
   +10% exp gain and +0.35% exp mod chance. Set those lump fields before a screenshot import so

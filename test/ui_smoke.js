@@ -442,14 +442,25 @@ fire(byId["arch-undo"], "click");
 check("arch undo reverts an import", global.ArchTool.getState().lump.flatDamage === 0 &&
   global.ArchTool.getState().totalPoints === 50);
 
-var archCapBonus = byId["arch-lump-statCapBonus"];
-archCapBonus.value = "5";
-fire(archCapBonus, "input");
+check("arch stat-cap bonus is a tick box, not a lump field",
+  !!byId["arch-cap-bonus"] && !byId["arch-lump-statCapBonus"]);
+var archCapBonus = byId["arch-cap-bonus"];
+archCapBonus.checked = true;
+fire(archCapBonus, "change");
 var archLuck = byId["arch-skill-luck"];
-check("arch luck cap rises with the stat-cap lump", archLuck.max === "30");
+check("arch tick box sets the +5 stat-cap bonus", global.ArchTool.getState().lump.statCapBonus === 5);
+check("arch luck cap rises with the tick box", archLuck.max === "30" &&
+  byId["arch-skill-label-luck"].textContent === "Luck (max 30)");
 archLuck.value = "30";
 fire(archLuck, "input");
 check("arch luck accepts 30 with raised caps", global.ArchTool.getState().skills.luck === 30);
+archCapBonus.checked = false;
+fire(archCapBonus, "change");
+check("arch unticking lowers caps and clamps luck", global.ArchTool.getState().skills.luck === 25 &&
+  archLuck.max === "25" && global.ArchTool.getState().lump.statCapBonus === 0);
+fire(byId["arch-undo"], "click");
+check("arch undo restores the tick box and luck 30", archCapBonus.checked === true &&
+  global.ArchTool.getState().skills.luck === 30);
 
 /* ---- tracker ------------------------------------------------------ */
 check("tracker view hidden by default", byId["view-tracker"].hidden === true);

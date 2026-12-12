@@ -176,7 +176,9 @@
     AD.SKILLS.forEach(function (s) {
       var cap = AD.capFor(s, state.lump);
       var wrap = el("label", "field");
-      wrap.appendChild(el("span", "field-label", s.name + " (max " + cap + ")"));
+      var lbl = el("span", "field-label", s.name + " (max " + cap + ")");
+      lbl.id = "arch-skill-label-" + s.id;
+      wrap.appendChild(lbl);
       var inp = el("input");
       inp.type = "number";
       inp.id = "arch-skill-" + s.id;
@@ -206,6 +208,8 @@
     nodes.lump.innerHTML = "";
     var grid = el("div", "goal-controls");
     AD.LUMP_FIELDS.forEach(function (f) {
+      // The +5 stat-cap upgrade is a tick box in section 1 instead.
+      if (f.id === "statCapBonus") return;
       var wrap = el("label", "field");
       wrap.appendChild(el("span", "field-label", f.label));
       var inp = el("input");
@@ -217,10 +221,6 @@
         var v = parseFloat(inp.value);
         state.lump[f.id] = isFinite(v) ? v : f.def;
         lastPlan = null;
-        if (f.id === "statCapBonus") {
-          state.skills = AD.normalizeSkills(state.skills, state.lump);
-          renderSkillInputs();
-        }
         update();
       });
       wrap.appendChild(inp);
@@ -240,10 +240,15 @@
     if (nodes.stageCap) nodes.stageCap.value = String(state.stageCap);
     if (AD) {
       AD.SKILLS.forEach(function (s) {
+        var cap = AD.capFor(s, state.lump);
         var inp = document.getElementById("arch-skill-" + s.id);
-        if (inp) inp.value = String(state.skills[s.id]);
+        if (inp) { inp.value = String(state.skills[s.id]); inp.max = String(cap); }
+        var lbl = document.getElementById("arch-skill-label-" + s.id);
+        if (lbl) lbl.textContent = s.name + " (max " + cap + ")";
       });
+      if (nodes.capBonus) nodes.capBonus.checked = state.lump.statCapBonus > 0;
       AD.LUMP_FIELDS.forEach(function (f) {
+        if (f.id === "statCapBonus") return;
         var inp = document.getElementById("arch-lump-" + f.id);
         if (inp) inp.value = String(state.lump[f.id]);
       });
@@ -626,6 +631,21 @@
   }
 
   function bindControls() {
+    if (nodes.capBonus) {
+      nodes.capBonus.addEventListener("change", function () {
+        var on = !!nodes.capBonus.checked;
+        pushUndo(on ? "Stat caps +5 on" : "Stat caps +5 off");
+        state.lump.statCapBonus = on ? 5 : 0;
+        // Unticking lowers the caps: clamp any skill above its new cap.
+        state.skills = AD.normalizeSkills(state.skills, state.lump);
+        lastPlan = null;
+        lastChange = on
+          ? "All stat caps +5 turned on"
+          : "All stat caps +5 turned off (skills above the base caps were lowered)";
+        syncInputs();
+        update();
+      });
+    }
     if (nodes.totalPoints) {
       nodes.totalPoints.addEventListener("input", function () {
         var v = parseInt(nodes.totalPoints.value, 10);
@@ -968,6 +988,7 @@
     nodes.stageCap = document.getElementById("arch-stage-cap");
     nodes.pointsNote = document.getElementById("arch-points-note");
     nodes.resetBuild = document.getElementById("arch-reset-build");
+    nodes.capBonus = document.getElementById("arch-cap-bonus");
     nodes.summary = document.getElementById("arch-summary");
     nodes.fragments = document.getElementById("arch-fragments");
     nodes.objDeepest = document.getElementById("arch-obj-deepest");

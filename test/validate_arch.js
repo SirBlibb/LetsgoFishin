@@ -61,8 +61,9 @@ check("flat 100 one-shots base T1 dirt (100 hp)", close(AD.expectedDamagePerHit(
 check("stage 11 is a dirt boss floor", AD.stageLayout(11).length === 1 && AD.stageLayout(11)[0].count === 24);
 check("stage 49 boss floor sums to 24 blocks",
   AD.stageLayout(49).reduce(function (a, e) { return a + e.count; }, 0) === 24);
-check("normal stages sum to 24 blocks",
-  close(AD.stageLayout(30).reduce(function (a, e) { return a + e.count; }, 0), 24));
+check("normal stages use the wiki % per slot (empty slots allowed)",
+  close(AD.stageLayout(30).reduce(function (a, e) { return a + e.count; }, 0), 24 * 0.6383) &&
+  close(AD.stageLayout(1).reduce(function (a, e) { return a + e.count; }, 0), 24 * 0.4286));
 check("no divine blocks in Ascension 0",
   [1, 30, 60, 100, 160].every(function (st) {
     return AD.stageLayout(st).every(function (e) { return e.rarity !== "divine"; });
@@ -76,14 +77,15 @@ check("stage 150 quadruples dirt hp", AD.scaledBlock(AD.blockForStage("dirt", 15
 
 var zeroRun = AD.simulateRun({}, {});
 check("zero build: deepest stage 1, none cleared", zeroRun.deepestStage === 1 && zeroRun.stagesCleared === 0);
-check("zero build: 17.85% into stage 1", close(zeroRun.partialFraction, 0.17854762380857161));
+// Stage 1 averages 24 x 42.86% = 10.29 blocks (the rest are empty slots).
+check("zero build: 41.66% into stage 1", close(zeroRun.partialFraction, 0.41658334999666735));
 check("zero build: spends all 100 stamina in 100 attacks", zeroRun.totalAttacks === 100 && zeroRun.runTimeSeconds === 100);
 check("zero build: xp/run is fractional stage-1 xp", close(zeroRun.xpPerRun, 0.357128574285143));
 check("zero build: only common fragments", zeroRun.fragmentsPerRun.common > 0 &&
   zeroRun.fragmentsPerRun.mythic === 0 && zeroRun.fragmentsPerRun.epic === 0);
 
 var flatRun = AD.simulateRun({}, { lump: { flatDamage: 90 } });
-check("flat 100 build clears stage 1 and 2", flatRun.stagesCleared === 2 && flatRun.deepestStage === 3);
+check("flat 100 build clears stages 1-3", flatRun.stagesCleared === 3 && flatRun.deepestStage === 4);
 check("flat 100 build: xp/run", close(flatRun.xpPerRun, 5));
 check("depth = stages cleared + partial", close(flatRun.depth, flatRun.stagesCleared + flatRun.partialFraction));
 
@@ -119,8 +121,8 @@ check("zero points buys nothing", AD.pointsSpent(optNone.skills) === 0 && optNon
 var lump = { flatDamage: 80 };
 var optDeep = AD.optimizeAllocation(50, { lump: lump, objective: { type: "deepest" } });
 check("deepest optimizer spends all 50 points", optDeep.pointsSpent === 50);
-check("deepest optimizer reaches stage 6 (about 6.0 stages)", optDeep.run.deepestStage === 6 ||
-  (optDeep.run.deepestStage === 7 && optDeep.run.partialFraction < 0.05));
+check("deepest optimizer reaches stage 10 (about 9.2 stages)", optDeep.run.deepestStage === 10 &&
+  Math.abs(optDeep.run.depth - 9.2198) < 1e-3);
 var pureStrength = AD.simulateRun({ strength: 50 }, { lump: lump });
 check("deepest optimizer beats all-in-strength", optDeep.run.depth > pureStrength.depth);
 (function () {
@@ -386,7 +388,7 @@ check("boss floor 140 is all mythic", AD.stageLayout(140).length === 1 && AD.sta
 check("boss floor 74 keeps its 22 commons (divine dropped)",
   AD.stageLayout(74).length === 1 && AD.stageLayout(74)[0].count === 22);
 check("stage 120 spawn mix is the 100-149 row (no divine)",
-  close(AD.stageLayout(120).reduce(function (a, e) { return a + e.count; }, 0), 24) &&
+  close(AD.stageLayout(120).reduce(function (a, e) { return a + e.count; }, 0), 24 * 0.6525) &&
   AD.stageLayout(120).every(function (e) { return e.rarity !== "divine"; }));
 check("stage 300 multiplies stage-150 hp by 2*2*4",
   AD.scaledBlock(AD.blockForStage("dirt", 300), 300).hp === 10800 * 16);

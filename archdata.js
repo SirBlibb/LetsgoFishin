@@ -141,10 +141,14 @@
     bt("mythic", 4, 141, 94500, 673.82, 202.5, 0.08, 189000, 1010.73, 378000, 1010.73)
   ];
 
-  /* Spawn weights per stage range (wiki Block Spawn Chance table). The
-   * weights are normalised to 24 blocks per stage. Divine weights are
+  /* Spawn chances per stage range (wiki Block Spawn Chance table), in %
+   * per slot. Each of the 24 slots rolls these chances; whatever is left
+   * of 100% is an empty slot, so a normal stage holds a random number of
+   * blocks (about 10 early, about 16 at 100-149). Players confirm the
+   * count varies per stage, and this reading matches their typical runs;
+   * filling all 24 slots under-predicted depth badly. Divine chances are
    * kept for reference, but Divine blocks do not spawn in Ascension 0
-   * (confirmed by a player at stage 144), so they are dropped. */
+   * (confirmed by a player at stage 144), so those slots stay empty. */
   var SPAWN_TABLE = [
     [1, 2, [["dirt", 28.57], ["common", 14.29]]],
     [3, 4, [["dirt", 25.40], ["common", 12.70], ["rare", 11.11]]],
@@ -460,10 +464,8 @@
     }
     if (!weights) weights = SPAWN_TABLE[SPAWN_TABLE.length - 1][2];
     weights = weights.filter(function (e) { return e[0] !== "divine"; });
-    var sum = 0;
-    weights.forEach(function (e) { sum += e[1]; });
     return weights.map(function (e) {
-      return { rarity: e[0], count: BLOCKS_PER_STAGE * e[1] / sum };
+      return { rarity: e[0], count: BLOCKS_PER_STAGE * e[1] / 100 };
     });
   }
 

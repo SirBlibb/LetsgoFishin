@@ -747,12 +747,13 @@ wiki's Archaeology tables — not attack-by-attack simulation.
   with the +40% upgrade maxed, Ultra Crit Damage 3x at no bonus). Effective armor =
   `max(0, armor × (1 − pen %) − pen flat)`; every hit
   deals at least 1 after armor. Expected damage per hit averages those outcomes.
-- **Blocks:** 24 per stage from the wiki Block Spawn Chance table (bands 1–2 … 70–99,
-  100–149, 150+); boss floors (11, 17, 23, 25, 29, 31, 34, 35, 41, 44, 49, 74, 95, 98, 99, 110,
+- **Blocks:** 24 slots per stage; each slot rolls the wiki Block Spawn Chance table (bands
+  1–2 … 70–99, 100–149, 150+) and the chance left over from 100% is an empty slot, so a
+  normal stage averages about 10 blocks early and about 16 at 100–149. Boss floors (11, 17, 23, 25, 29, 31, 34, 35, 41, 44, 49, 74, 95, 98, 99, 110,
   125, 135, 140, 149) have fixed mixes. Each rarity uses its highest unlocked tier at that
   stage; Block Stat Multipliers: hp ×2 / armor ×1.5 at 100, hp ×2 at 150, and the wiki's
   further multipliers at 200–500. Divine blocks do not spawn in Ascension 0 (confirmed in-game),
-  so their weights and boss-floor slots are dropped.
+  so their slots stay empty.
 - **Block cards:** per rarity in section 1 (with a set-all selector): Standard −10%, Gilded
   −20%, Polychrome −35% (−50% with the Polychrome Archaeology Card Bonus upgrade) block
   health, and the same % more exp and fragments from that block.

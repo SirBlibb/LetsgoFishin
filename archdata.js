@@ -109,11 +109,14 @@
 
   /* Block tiers: base stats, plus the stage-100 (x2 hp) and stage-150
    * (x4 hp) scalings. `fragments` is the fragment currency of the same
-   * rarity (dirt drops none). */
+   * rarity (dirt drops none). Tier 4 of every rarity only spawns from
+   * Ascension 2 (the wiki lists its starting floor as "2: 81" etc.), so
+   * the Ascension 0 model never uses it; see BLOCK_MIN_ASCENSION. */
   function bt(rarity, tier, unlock, hp, armor, xp, fragments, hp100, armor100, hp150, armor150) {
     return { rarity: rarity, tier: tier, unlock: unlock, hp: hp, armor: armor, xp: xp,
              fragments: fragments, hp100: hp100, armor100: armor100, hp150: hp150, armor150: armor150 };
   }
+  var BLOCK_MIN_ASCENSION = { 4: 2 };
   var BLOCK_TIERS = [
     bt("dirt", 1, 1, 100, 0, 0.05, 0, 200, 0, 400, 0),
     bt("dirt", 2, 12, 300, 0, 0.15, 0, 600, 0, 1200, 0),
@@ -122,7 +125,7 @@
     bt("common", 1, 1, 250, 5, 0.15, 0.01, 500, 7.5, 1000, 7.5),
     bt("common", 2, 18, 750, 8.25, 0.45, 0.02, 1500, 12.38, 3000, 12.38),
     bt("common", 3, 30, 2250, 13.61, 1.35, 0.04, 4500, 20.42, 9000, 20.42),
-    bt("common", 4, 96, 6750, 22.46, 4.05, 0.08, 13500, 33.69, 27000, 33.69),
+    bt("common", 4, 96, 6780, 22.46, 4.05, 0.08, 13500, 33.69, 27000, 33.69),
     bt("rare", 1, 3, 550, 12, 0.35, 0.01, 1100, 18, 2200, 18),
     bt("rare", 2, 26, 1650, 19.8, 1.05, 0.02, 3300, 29.7, 6600, 29.7),
     bt("rare", 3, 36, 4950, 32.67, 3.15, 0.04, 9900, 49, 19800, 49),
@@ -431,7 +434,8 @@
   function blockForStage(rarity, stage) {
     var best = null;
     BLOCK_TIERS.forEach(function (b) {
-      if (b.rarity === rarity && b.unlock <= stage && (!best || b.unlock > best.unlock)) best = b;
+      if (b.rarity === rarity && !(BLOCK_MIN_ASCENSION[b.tier] > 0) &&
+          b.unlock <= stage && (!best || b.unlock > best.unlock)) best = b;
     });
     if (best) return best;
     for (var i = 0; i < BLOCK_TIERS.length; i++) {
@@ -1176,6 +1180,7 @@
   global.ArchData = {
     BASE_DAMAGE: BASE_DAMAGE, BASE_STAMINA: BASE_STAMINA,
     BLOCKS_PER_STAGE: BLOCKS_PER_STAGE,
+    BLOCK_MIN_ASCENSION: BLOCK_MIN_ASCENSION,
     SKILLS: SKILLS, SKILL_BY_ID: SKILL_BY_ID,
     RARITIES: RARITIES, FRAGMENT_RARITIES: FRAGMENT_RARITIES,
     LUMP_FIELDS: LUMP_FIELDS, BLOCK_TIERS: BLOCK_TIERS,

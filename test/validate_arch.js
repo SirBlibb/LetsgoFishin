@@ -70,8 +70,12 @@ check("no divine blocks in Ascension 0",
   }));
 check("dirt tier unlocks at stage 24 (tier 3)", AD.blockForStage("dirt", 24).tier === 3 && AD.blockForStage("dirt", 23).tier === 2);
 check("mythic tier 1 unlocks at stage 20", AD.blockForStage("mythic", 20).tier === 1);
-check("stage 100 doubles dirt hp", AD.scaledBlock(AD.blockForStage("dirt", 100), 100).hp === 5400);
-check("stage 150 quadruples dirt hp", AD.scaledBlock(AD.blockForStage("dirt", 150), 150).hp === 10800);
+check("tier 4 is Ascension 2 only: tier 3 stays at stage 145",
+  ["dirt", "common", "rare", "epic", "legendary", "mythic"].every(function (r) {
+    return AD.blockForStage(r, 145).tier === 3;
+  }));
+check("stage 100 doubles dirt hp", AD.scaledBlock(AD.blockForStage("dirt", 100), 100).hp === 1800);
+check("stage 150 quadruples dirt hp", AD.scaledBlock(AD.blockForStage("dirt", 150), 150).hp === 3600);
 
 /* ---- run model -------------------------------------------------------- */
 
@@ -391,7 +395,7 @@ check("stage 120 spawn mix is the 100-149 row (no divine)",
   close(AD.stageLayout(120).reduce(function (a, e) { return a + e.count; }, 0), 24 * 0.6525) &&
   AD.stageLayout(120).every(function (e) { return e.rarity !== "divine"; }));
 check("stage 300 multiplies stage-150 hp by 2*2*4",
-  AD.scaledBlock(AD.blockForStage("dirt", 300), 300).hp === 10800 * 16);
+  AD.scaledBlock(AD.blockForStage("dirt", 300), 300).hp === 3600 * 16);
 (function () {
   var lump = { flatDamage: 40 };
   var none = AD.simulateRun({ agility: 20 }, { lump: lump });

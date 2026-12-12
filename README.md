@@ -751,8 +751,8 @@ wiki's Archaeology tables — not attack-by-attack simulation.
   100–149, 150+); boss floors (11, 17, 23, 25, 29, 31, 34, 35, 41, 44, 49, 74, 95, 98, 99, 110,
   125, 135, 140, 149) have fixed mixes. Each rarity uses its highest unlocked tier at that
   stage; Block Stat Multipliers: hp ×2 / armor ×1.5 at 100, hp ×2 at 150, and the wiki's
-  further multipliers at 200–500. Divine blocks are still excluded (their weights and boss
-  slots are dropped) pending confirmation that they spawn in Ascension 0.
+  further multipliers at 200–500. Divine blocks do not spawn in Ascension 0 (confirmed in-game),
+  so their weights and boss-floor slots are dropped.
 - **Block cards:** per rarity in section 1 (with a set-all selector): Standard −10%, Gilded
   −20%, Polychrome −35% (−50% with the Polychrome Archaeology Card Bonus upgrade) block
   health, and the same % more exp and fragments from that block.

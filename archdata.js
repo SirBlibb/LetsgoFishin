@@ -143,7 +143,8 @@
 
   /* Spawn weights per stage range (wiki Block Spawn Chance table). The
    * weights are normalised to 24 blocks per stage. Divine weights are
-   * kept for reference but Divine blocks are excluded (Ascension 0). */
+   * kept for reference, but Divine blocks do not spawn in Ascension 0
+   * (confirmed by a player at stage 144), so they are dropped. */
   var SPAWN_TABLE = [
     [1, 2, [["dirt", 28.57], ["common", 14.29]]],
     [3, 4, [["dirt", 25.40], ["common", 12.70], ["rare", 11.11]]],

@@ -751,7 +751,8 @@ wiki's Archaeology tables — not attack-by-attack simulation.
   1–2 … 70–99, 100–149, 150+) and the chance left over from 100% is an empty slot, so a
   normal stage averages about 10 blocks early and about 16 at 100–149. Boss floors (11, 17, 23, 25, 29, 31, 34, 35, 41, 44, 49, 74, 95, 98, 99, 110,
   125, 135, 140, 149) have fixed mixes. Each rarity uses its highest unlocked tier at that
-  stage; Block Stat Multipliers: hp ×2 / armor ×1.5 at 100, hp ×2 at 150, and the wiki's
+  stage, except tier 4, which the wiki marks as Ascension 2 only (so tier 3 is the top in A0).
+  Block Stat Multipliers: hp ×2 / armor ×1.5 at 100, hp ×2 at 150, and the wiki's
   further multipliers at 200–500. Divine blocks do not spawn in Ascension 0 (confirmed in-game),
   so their slots stay empty.
 - **Block cards:** per rarity in section 1 (with a set-all selector): Standard −10%, Gilded

@@ -84,7 +84,27 @@ check("zero build: only common fragments", zeroRun.fragmentsPerRun.common > 0 &&
 
 var flatRun = AD.simulateRun({}, { lump: { flatDamage: 90 } });
 check("flat 100 build clears stage 1 and 2", flatRun.stagesCleared === 2 && flatRun.deepestStage === 3);
-check("flat 100 build: xp/run", close(flatRun.xpPerRun, 5.426121903069502));
+check("flat 100 build: xp/run", close(flatRun.xpPerRun, 5));
+check("depth = stages cleared + partial", close(flatRun.depth, flatRun.stagesCleared + flatRun.partialFraction));
+
+/* ---- hits to kill (overkill is wasted) -------------------------------- */
+
+check("one-shot block still costs one attack",
+  AD.expectedHitsToKill(100, [{ p: 1, d: 300 }]) === 1);
+check("deterministic hits round up", AD.expectedHitsToKill(250, [{ p: 1, d: 100 }]) === 3);
+// 50/50 between 60 and 120 damage on 100 hp: 1 hit half the time, else 2.
+check("crit overkill is not banked", close(AD.expectedHitsToKill(100, [{ p: 0.5, d: 60 }, { p: 0.5, d: 120 }]), 1.5));
+check("never below hp / expected damage",
+  AD.expectedHitsToKill(1000, [{ p: 0.7, d: 40 }, { p: 0.3, d: 150 }]) >= 1000 / (0.7 * 40 + 0.3 * 150));
+(function () {
+  // Long fights use the renewal approximation; it must agree with the
+  // exact sum near the switch-over.
+  var outs = [{ p: 0.6, d: 10 }, { p: 0.4, d: 25 }];
+  var mu = 0.6 * 10 + 0.4 * 25, m2 = 0.6 * 100 + 0.4 * 625;
+  var exact = AD.expectedHitsToKill(29 * mu, outs);
+  var approx = 29 * mu / mu + m2 / (2 * mu * mu);
+  check("renewal approximation matches exact near the limit", Math.abs(exact - approx) < 0.1);
+})();
 
 var cappedRun = AD.simulateRun(
   { strength: 50, agility: 50, perception: 25, intellect: 25, luck: 25 },
@@ -99,9 +119,30 @@ check("zero points buys nothing", AD.pointsSpent(optNone.skills) === 0 && optNon
 var lump = { flatDamage: 80 };
 var optDeep = AD.optimizeAllocation(50, { lump: lump, objective: { type: "deepest" } });
 check("deepest optimizer spends all 50 points", optDeep.pointsSpent === 50);
-check("deepest optimizer reaches stage 7", optDeep.run.deepestStage === 7);
+check("deepest optimizer reaches stage 6 (about 6.0 stages)", optDeep.run.deepestStage === 6 ||
+  (optDeep.run.deepestStage === 7 && optDeep.run.partialFraction < 0.05));
 var pureStrength = AD.simulateRun({ strength: 50 }, { lump: lump });
-check("deepest optimizer beats all-in-strength", optDeep.run.deepestStage > pureStrength.deepestStage);
+check("deepest optimizer beats all-in-strength", optDeep.run.depth > pureStrength.depth);
+(function () {
+  // Small exhaustive check: the optimizer must find the true best split.
+  var L2 = { flatDamage: 40, critDamagePct: 50, staminaFlat: 40 };
+  var best = null;
+  for (var a = 0; a <= 30; a++) for (var p = 0; p <= Math.min(25, 30 - a); p++)
+    for (var l = 0; l <= Math.min(25, 30 - a - p); l++) {
+      var sk = { strength: 30 - a - p - l, agility: a, perception: p, intellect: 0, luck: l };
+      var d = AD.simulateRun(sk, { lump: L2 }).depth;
+      if (!best || d > best) best = d;
+    }
+  var o = AD.optimizeAllocation(30, { lump: L2, objective: { type: "deepest" } });
+  check("deepest optimizer matches exhaustive search (30 pts, no intellect)", o.run.depth >= best - 1e-9);
+})();
+(function () {
+  // A full clear of the stage cap must outrank dying inside the last stage.
+  var full = { depth: 5, totalFragmentsPerSecond: 0, xpPerSecond: 0 };
+  var almost = { depth: 4.9, totalFragmentsPerSecond: 9, xpPerSecond: 9 };
+  check("full clear beats 90% of the final stage",
+    AD.compareKeys(AD.objectiveKey(full, { type: "deepest" }), AD.objectiveKey(almost, { type: "deepest" })) > 0);
+})();
 
 var optCommon = AD.optimizeAllocation(50, { lump: lump, objective: { type: "fragments", rarity: "common" } });
 check("common optimizer spends all 50 points", optCommon.pointsSpent === 50);

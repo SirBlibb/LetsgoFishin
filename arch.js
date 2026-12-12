@@ -203,13 +203,88 @@
     nodes.skills.appendChild(grid);
   }
 
+  // Block cards: one selector per rarity plus "set all".
+  function cardSelect(id, withMixed) {
+    var sel = el("select");
+    sel.id = id;
+    if (withMixed) {
+      var o0 = el("option", null, "Mixed");
+      o0.value = "";
+      sel.appendChild(o0);
+    }
+    AD.CARD_TYPES.forEach(function (c) {
+      var o = el("option", null, c.label);
+      o.value = String(c.pct);
+      sel.appendChild(o);
+    });
+    return sel;
+  }
+
+  function setCards(rarities, pct, label) {
+    pushUndo(label);
+    rarities.forEach(function (r) { state.lump[AD.CARD_FIELD[r]] = pct; });
+    lastPlan = null;
+    lastChange = label;
+    syncInputs();
+    update();
+  }
+
+  function renderCardInputs() {
+    if (!nodes.cards || !AD || !AD.CARD_FIELD) return;
+    nodes.cards.innerHTML = "";
+    var rarities = Object.keys(AD.CARD_FIELD);
+    var grid = el("div", "goal-controls");
+    var allWrap = el("label", "field");
+    allWrap.appendChild(el("span", "field-label", "Block cards: all"));
+    var all = cardSelect("arch-card-all", true);
+    all.addEventListener("change", function () {
+      if (all.value === "") return;
+      var pct = parseFloat(all.value);
+      setCards(rarities, pct, "All block cards set to -" + pct + "% HP");
+    });
+    allWrap.appendChild(all);
+    grid.appendChild(allWrap);
+    rarities.forEach(function (r) {
+      var wrap = el("label", "field");
+      wrap.appendChild(el("span", "field-label", r.charAt(0).toUpperCase() + r.slice(1) + " card"));
+      var sel = cardSelect("arch-card-" + r, false);
+      sel.addEventListener("change", function () {
+        var pct = parseFloat(sel.value);
+        setCards([r], isFinite(pct) ? pct : 0, r + " card set to -" + sel.value + "% HP");
+      });
+      wrap.appendChild(sel);
+      grid.appendChild(wrap);
+    });
+    nodes.cards.appendChild(grid);
+    nodes.cards.appendChild(el("p", "hint",
+      "Cards remove that % of a block's health and add the same % to its exp and fragments. " +
+      "Polychrome is -35%, or -50% with the Polychrome Archaeology Card Bonus +15% upgrade."));
+  }
+
+  function syncCardInputs() {
+    if (!AD || !AD.CARD_FIELD) return;
+    var vals = [];
+    Object.keys(AD.CARD_FIELD).forEach(function (r) {
+      var v = Number(state.lump[AD.CARD_FIELD[r]]) || 0;
+      vals.push(v);
+      var sel = document.getElementById("arch-card-" + r);
+      if (sel) sel.value = String(v);
+    });
+    var all = document.getElementById("arch-card-all");
+    if (all) {
+      var same = vals.every(function (v) { return v === vals[0]; });
+      all.value = same && AD.CARD_TYPES.some(function (c) { return c.pct === vals[0]; })
+        ? String(vals[0]) : "";
+    }
+  }
+
   function renderLumpInputs() {
     if (!nodes.lump || !AD) return;
     nodes.lump.innerHTML = "";
     var grid = el("div", "goal-controls");
     AD.LUMP_FIELDS.forEach(function (f) {
-      // The +5 stat-cap upgrade is a tick box in section 1 instead.
-      if (f.id === "statCapBonus") return;
+      // The +5 stat-cap upgrade and block cards are edited in section 1.
+      if (f.id === "statCapBonus" || f.card) return;
       var wrap = el("label", "field");
       wrap.appendChild(el("span", "field-label", f.label));
       var inp = el("input");
@@ -247,8 +322,9 @@
         if (lbl) lbl.textContent = s.name + " (max " + cap + ")";
       });
       if (nodes.capBonus) nodes.capBonus.checked = state.lump.statCapBonus > 0;
+      syncCardInputs();
       AD.LUMP_FIELDS.forEach(function (f) {
-        if (f.id === "statCapBonus") return;
+        if (f.id === "statCapBonus" || f.card) return;
         var inp = document.getElementById("arch-lump-" + f.id);
         if (inp) inp.value = String(state.lump[f.id]);
       });
@@ -989,6 +1065,7 @@
     nodes.pointsNote = document.getElementById("arch-points-note");
     nodes.resetBuild = document.getElementById("arch-reset-build");
     nodes.capBonus = document.getElementById("arch-cap-bonus");
+    nodes.cards = document.getElementById("arch-cards");
     nodes.summary = document.getElementById("arch-summary");
     nodes.fragments = document.getElementById("arch-fragments");
     nodes.objDeepest = document.getElementById("arch-obj-deepest");
@@ -1017,6 +1094,7 @@
 
     loadSaved();
     renderSkillInputs();
+    renderCardInputs();
     renderLumpInputs();
     bindControls();
     syncInputs();

@@ -80,11 +80,32 @@
     { id: "expModGainBonus", label: "Exp mod gain (bonus x)", def: 0, step: "any" },
     { id: "speedModGainBonus", label: "Speed mod gain (bonus attacks)", def: 0, step: "any" },
     { id: "statCapBonus", label: "All stat caps bonus (+5 upgrade)", def: 0, step: "1" },
+    // Block cards per rarity: % block health removed (and % exp/fragments
+    // added). Edited with the card selectors in section 1.
+    { id: "cardDirtPct", label: "Dirt card (% HP removed)", def: 0, step: "any", card: "dirt" },
+    { id: "cardCommonPct", label: "Common card (% HP removed)", def: 0, step: "any", card: "common" },
+    { id: "cardRarePct", label: "Rare card (% HP removed)", def: 0, step: "any", card: "rare" },
+    { id: "cardEpicPct", label: "Epic card (% HP removed)", def: 0, step: "any", card: "epic" },
+    { id: "cardLegendaryPct", label: "Legendary card (% HP removed)", def: 0, step: "any", card: "legendary" },
+    { id: "cardMythicPct", label: "Mythic card (% HP removed)", def: 0, step: "any", card: "mythic" },
     { id: "strengthSkillBuffLvl", label: "Strength skill buff level (0-5)", def: 0, step: "1" },
     { id: "agilitySkillBuffLvl", label: "Agility skill buff level (0-5)", def: 0, step: "1" },
     { id: "perceptionSkillBuffLvl", label: "Perception skill buff level (0-5)", def: 0, step: "1" },
     { id: "intellectSkillBuffLvl", label: "Intellect skill buff level (0-5)", def: 0, step: "1" }
   ];
+
+  /* Archaeology block cards: -X% block health, +X% exp and fragments
+   * from that block (Rust optimizer values; Polychrome is 50% with the
+   * "Polychrome Archaeology Card Bonus +15%" upgrade). */
+  var CARD_TYPES = [
+    { id: "none", label: "None", pct: 0 },
+    { id: "standard", label: "Standard -10%", pct: 10 },
+    { id: "gilded", label: "Gilded -20%", pct: 20 },
+    { id: "polychrome", label: "Poly -35%", pct: 35 },
+    { id: "polychrome50", label: "Poly + bonus -50%", pct: 50 }
+  ];
+  var CARD_FIELD = {};
+  LUMP_FIELDS.forEach(function (f) { if (f.card) CARD_FIELD[f.card] = f.id; });
 
   /* Block tiers: base stats, plus the stage-100 (x2 hp) and stage-150
    * (x4 hp) scalings. `fragments` is the fragment currency of the same
@@ -120,8 +141,14 @@
     bt("mythic", 4, 141, 94500, 673.82, 202.5, 0.08, 189000, 1010.73, 378000, 1010.73)
   ];
 
-  /* Expected spawn weights per block per stage range (Ascension 0: the
-   * Divine rows are dropped and the rest renormalised). */
+  /* Spawn chances per stage range (wiki Block Spawn Chance table), in %
+   * per slot. Each of the 24 slots rolls these chances; whatever is left
+   * of 100% is an empty slot, so a normal stage holds a random number of
+   * blocks (about 10 early, about 16 at 100-149). Players confirm the
+   * count varies per stage, and this reading matches their typical runs;
+   * filling all 24 slots under-predicted depth badly. Divine chances are
+   * kept for reference, but Divine blocks do not spawn in Ascension 0
+   * (confirmed by a player at stage 144), so those slots stay empty. */
   var SPAWN_TABLE = [
     [1, 2, [["dirt", 28.57], ["common", 14.29]]],
     [3, 4, [["dirt", 25.40], ["common", 12.70], ["rare", 11.11]]],
@@ -133,20 +160,34 @@
     [20, 24, [["dirt", 19.50], ["common", 7.31], ["rare", 8.23], ["epic", 12.34], ["legendary", 8.64], ["mythic", 5.00]]],
     [25, 29, [["dirt", 18.47], ["common", 7.92], ["rare", 9.05], ["epic", 12.06], ["legendary", 10.56], ["mythic", 5.00]]],
     [30, 49, [["dirt", 18.10], ["common", 9.05], ["rare", 7.92], ["epic", 11.88], ["legendary", 11.88], ["mythic", 5.00]]],
-    [50, 75, [["dirt", 16.87], ["common", 8.43], ["rare", 9.84], ["epic", 13.77], ["legendary", 11.81], ["mythic", 5.56]]],
-    [76, 149, [["dirt", 16.81], ["common", 10.08], ["rare", 10.08], ["epic", 11.76], ["legendary", 11.76], ["mythic", 5.88]]],
-    [150, 100000, [["dirt", 16.81], ["common", 10.08], ["rare", 10.08], ["epic", 11.76], ["legendary", 11.76], ["mythic", 5.88]]]
+    [50, 59, [["dirt", 16.53], ["common", 8.26], ["rare", 9.64], ["epic", 13.50], ["legendary", 11.57], ["mythic", 5.44], ["divine", 2.00]]],
+    [60, 69, [["dirt", 16.49], ["common", 8.25], ["rare", 9.62], ["epic", 13.47], ["legendary", 11.54], ["mythic", 5.43], ["divine", 2.22]]],
+    [70, 99, [["dirt", 16.39], ["common", 9.83], ["rare", 9.83], ["epic", 11.47], ["legendary", 11.47], ["mythic", 5.74], ["divine", 2.50]]],
+    [100, 149, [["dirt", 15.70], ["common", 9.42], ["rare", 9.42], ["epic", 10.99], ["legendary", 12.82], ["mythic", 6.90], ["divine", 3.33]]],
+    [150, 100000, [["dirt", 13.50], ["common", 8.10], ["rare", 9.72], ["epic", 11.67], ["legendary", 14.00], ["mythic", 9.33], ["divine", 6.67]]]
   ];
 
-  /* Boss floors keep exact block counts. */
+  /* Boss floors keep exact block counts (wiki Boss Floors table). */
   var BOSS_FLOORS = {
     11: [["dirt", 24]], 17: [["common", 24]], 23: [["dirt", 24]],
     25: [["rare", 24]], 29: [["epic", 24]], 31: [["legendary", 24]],
     34: [["common", 20], ["legendary", 4]], 35: [["rare", 24]],
     41: [["epic", 24]], 44: [["legendary", 24]],
     49: [["dirt", 6], ["common", 6], ["rare", 6], ["mythic", 6]],
-    98: [["mythic", 24]]
+    74: [["common", 22], ["divine", 2]], 95: [["common", 24]],
+    98: [["mythic", 24]],
+    99: [["common", 4], ["rare", 4], ["epic", 4], ["legendary", 4], ["mythic", 4], ["divine", 4]],
+    110: [["rare", 24]], 125: [["epic", 24]], 135: [["legendary", 24]],
+    140: [["mythic", 24]], 149: [["divine", 24]]
   };
+
+  /* Block Stat Multipliers beyond stage 150 (wiki): each threshold
+   * multiplies all blocks' health and armour again. Stages 100 and 150
+   * are built into the block tiers (hp100/hp150). */
+  var STAGE_MULTIPLIERS = [
+    [200, 2, 1.5], [250, 2, 1.5], [300, 4, 2.25], [350, 2, 1.5],
+    [400, 2, 1.5], [450, 2, 1.5], [500, 2, 1.5]
+  ];
 
   /* ---------------------------------------------------------------- */
   /* helpers                                                          */
@@ -281,8 +322,13 @@
       + pc * ps * (1 - pu) * critMult * superMult
       + pc * ps * pu * critMult * superMult * ultraMult;
 
+    var cards = {};
+    Object.keys(CARD_FIELD).forEach(function (r) {
+      cards[r] = clamp(num(L[CARD_FIELD[r]], 0), 0, 90) / 100;
+    });
+
     return {
-      skills: s, lump: L,
+      skills: s, lump: L, cards: cards,
       flatDamage: flatDamage, damagePct: damagePct, baseHit: flatDamage * (1 + damagePct / 100),
       critChancePct: critChancePct, critDamagePct: critDamagePct,
       superCritChancePct: superCritChancePct, superCritDamagePct: superCritDamagePct,
@@ -341,7 +387,7 @@
     return out;
   }
 
-  var EXACT_HITS_LIMIT = 30;
+  var EXACT_HITS_LIMIT = 12;
 
   /*
    * Expected number of attacks to destroy one block of `hp`. Damage is
@@ -395,24 +441,31 @@
   }
 
   function scaledBlock(block, stage) {
-    if (stage >= 150) return { hp: block.hp150, armor: block.armor150 };
+    if (stage >= 150) {
+      var hp = block.hp150, armor = block.armor150;
+      STAGE_MULTIPLIERS.forEach(function (m) {
+        if (stage >= m[0]) { hp *= m[1]; armor *= m[2]; }
+      });
+      return { hp: hp, armor: armor };
+    }
     if (stage >= 100) return { hp: block.hp100, armor: block.armor100 };
     return { hp: block.hp, armor: block.armor };
   }
 
   function stageLayout(stage) {
     if (BOSS_FLOORS[stage]) {
-      return BOSS_FLOORS[stage].map(function (e) { return { rarity: e[0], count: e[1] }; });
+      return BOSS_FLOORS[stage]
+        .filter(function (e) { return e[0] !== "divine"; })
+        .map(function (e) { return { rarity: e[0], count: e[1] }; });
     }
     var weights = null;
     for (var i = 0; i < SPAWN_TABLE.length; i++) {
       if (stage >= SPAWN_TABLE[i][0] && stage <= SPAWN_TABLE[i][1]) { weights = SPAWN_TABLE[i][2]; break; }
     }
     if (!weights) weights = SPAWN_TABLE[SPAWN_TABLE.length - 1][2];
-    var sum = 0;
-    weights.forEach(function (e) { sum += e[1]; });
+    weights = weights.filter(function (e) { return e[0] !== "divine"; });
     return weights.map(function (e) {
-      return { rarity: e[0], count: BLOCKS_PER_STAGE * e[1] / sum };
+      return { rarity: e[0], count: BLOCKS_PER_STAGE * e[1] / 100 };
     });
   }
 
@@ -455,13 +508,15 @@
       layout.forEach(function (entry) {
         var block = blockForStage(entry.rarity, stage);
         var scaled = scaledBlock(block, stage);
+        var card = stats.cards[entry.rarity] || 0;
+        if (card > 0) scaled = { hp: scaled.hp * (1 - card), armor: scaled.armor };
         var hits = hitsFor(scaled);
         stageAttacks += entry.count * hits;
         stageBlocks += entry.count;
-        stageXp += entry.count * block.xp * stats.expMult * stats.expModEV;
+        stageXp += entry.count * block.xp * (1 + card) * stats.expMult * stats.expModEV;
         if (entry.rarity !== "dirt" && block.fragments > 0) {
           stageFrags[entry.rarity] = (stageFrags[entry.rarity] || 0)
-            + entry.count * block.fragments * stats.fragmentMult * stats.lootModEV;
+            + entry.count * block.fragments * (1 + card) * stats.fragmentMult * stats.lootModEV;
         }
       });
       var refund = stageBlocks * stats.staminaModP * stats.staminaModGain;
@@ -1125,6 +1180,8 @@
     RARITIES: RARITIES, FRAGMENT_RARITIES: FRAGMENT_RARITIES,
     LUMP_FIELDS: LUMP_FIELDS, BLOCK_TIERS: BLOCK_TIERS,
     SPAWN_TABLE: SPAWN_TABLE, BOSS_FLOORS: BOSS_FLOORS,
+    STAGE_MULTIPLIERS: STAGE_MULTIPLIERS,
+    CARD_TYPES: CARD_TYPES, CARD_FIELD: CARD_FIELD,
     normalizeSkills: normalizeSkills, cloneSkills: cloneSkills,
     pointsSpent: pointsSpent, capFor: capFor, skillCoeffs: skillCoeffs,
     defaultLump: defaultLump, normalizeLump: normalizeLump,

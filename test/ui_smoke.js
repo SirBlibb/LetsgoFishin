@@ -459,6 +459,15 @@ fire(archCapBonus, "change");
 check("arch unticking lowers caps and clamps luck", global.ArchTool.getState().skills.luck === 25 &&
   archLuck.max === "25" && global.ArchTool.getState().lump.statCapBonus === 0);
 fire(byId["arch-undo"], "click");
+var archCardAll = byId["arch-card-all"];
+check("arch card selectors render", !!archCardAll && !!byId["arch-card-mythic"] &&
+  !byId["arch-lump-cardMythicPct"]);
+archCardAll.value = "50";
+fire(archCardAll, "change");
+check("arch set-all cards writes every rarity", global.ArchTool.getState().lump.cardMythicPct === 50 &&
+  global.ArchTool.getState().lump.cardDirtPct === 50 && byId["arch-card-rare"].value === "50");
+fire(byId["arch-undo"], "click");
+check("arch undo clears the cards", global.ArchTool.getState().lump.cardMythicPct === 0);
 check("arch undo restores the tick box and luck 30", archCapBonus.checked === true &&
   global.ArchTool.getState().skills.luck === 30);
 
